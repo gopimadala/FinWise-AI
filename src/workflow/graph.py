@@ -5,6 +5,7 @@ from collections.abc import Callable
 from langchain_core.language_models import BaseChatModel
 from langgraph.graph import END, START, StateGraph
 
+from src.agents.finance_qa.agent import finance_qa_agent
 from src.agents.orchestrator import AGENT_NODES, dispatch_agents, orchestrator_node
 from src.agents.synthesizer import synthesizer_node
 from src.models.schemas import RouteIntent
@@ -43,7 +44,13 @@ def build_graph(chat_model: BaseChatModel | None = None):
         lambda state: orchestrator_node(state, chat_model),
     )
     for route, node_name in AGENT_NODES.items():
-        graph.add_node(node_name, _placeholder_agent(route))
+        if route == RouteIntent.FINANCE_QA:
+            graph.add_node(
+                node_name,
+                lambda state: finance_qa_agent(state, chat_model),
+            )
+        else:
+            graph.add_node(node_name, _placeholder_agent(route))
     graph.add_node(
         "synthesize",
         lambda state: synthesizer_node(state, chat_model),
