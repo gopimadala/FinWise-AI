@@ -1,0 +1,1 @@
+"""News synthesizer agent package."""

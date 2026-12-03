@@ -1,0 +1,22 @@
+[project]
+name = "finwise-ai"
+version = "0.1.0"
+description = "AI-powered personal finance education assistant"
+readme = "README.md"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "langchain>=1.5.2",
+    "langchain-openai>=1.8.5",
+    "langgraph>=1.2.24",
+    "openai>=1.0",
+    "python-dotenv>=1.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
