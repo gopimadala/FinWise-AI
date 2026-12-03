@@ -20,12 +20,14 @@ def test_settings_reads_environment(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     monkeypatch.setenv("OPENAI_MODEL", "test-model")
     monkeypatch.setenv("OPENAI_TEMPERATURE", "0.7")
+    monkeypatch.setenv("FINWISE_CHECKPOINT_DB", "data/checkpoints.sqlite3")
 
     settings = Settings.from_env()
 
     assert settings.openai_api_key == "test-key"
     assert settings.openai_model == "test-model"
     assert settings.openai_temperature == 0.7
+    assert str(settings.checkpoint_db_path) == "data\\checkpoints.sqlite3"
 
 
 @pytest.mark.parametrize("temperature", ["invalid", "-0.1", "2.1", "inf"])

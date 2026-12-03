@@ -31,8 +31,8 @@ The orchestrator can dispatch to one or more specialist nodes using LangGraph
 a clarification response. Agent responses are gathered and synthesized before the
 workflow ends.
 
-The specialist nodes currently return placeholder responses; domain-specific agent
-logic has not yet been implemented.
+The Finance Q&A and Tax Education nodes contain implemented domain-specific agent
+logic. The remaining specialist nodes currently return placeholder responses.
 
 The CLI entry point creates a process-local `MemorySaver` checkpoint and assigns a
 LangGraph `thread_id` for session invocation. `src/workflow/graph.py` compiles the

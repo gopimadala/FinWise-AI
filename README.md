@@ -25,9 +25,13 @@ OPENAI_TEMPERATURE=0.2
 ```
 
 Without an API key, the orchestrator uses keyword-based intent classification. The
-Finance Q&A requests return a configuration or service-availability response until
-an API key is configured. The remaining specialist agent nodes currently return
-placeholder responses and do not provide financial analysis.
+Finance Q&A and Tax Education requests return a configuration or
+service-availability response until an API key is configured. The other specialist
+agent nodes currently return placeholder responses and do not provide financial analysis.
+
+The Tax Education agent retrieves general tax information only from an allowlisted
+set of official IRS pages. It provides educational context and source citations, does
+not retrieve arbitrary web URLs, and avoids personalized filing or legal advice.
 
 ## Run the application
 
