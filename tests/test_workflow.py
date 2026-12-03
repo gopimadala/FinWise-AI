@@ -291,6 +291,57 @@ def test_basic_workflow_accepts_injected_chat_model():
     assert result["routes"] == [RouteIntent.PORTFOLIO]
 
 
+def test_basic_workflow_invokes_real_market_agent(monkeypatch):
+    monkeypatch.setattr(
+        "src.agents.market_analysis.agent.get_market_information",
+        Mock(
+            return_value={
+                "ticker": "AAPL",
+                "quote": {
+                    "ticker": "AAPL",
+                    "price": 210.25,
+                    "change": 1.25,
+                    "change_percent": "0.60%",
+                    "timestamp": "2026-12-03",
+                    "source": "Alpha Vantage",
+                    "freshness": "daily end-of-day data",
+                },
+                "history": {
+                    "ticker": "AAPL",
+                    "history": [{"date": "2026-12-03", "close": 210.25}],
+                    "timestamp": "2026-12-03",
+                    "source": "Alpha Vantage",
+                    "freshness": "daily end-of-day data",
+                },
+            }
+        ),
+    )
+    structured_model = Mock()
+    structured_model.invoke.return_value = RoutingDecision(
+        routes=[RouteIntent.MARKET],
+        ambiguous=False,
+    )
+    chat_model = Mock()
+    chat_model.with_structured_output.return_value = structured_model
+    chat_model.invoke.return_value = SimpleNamespace(
+        content="AAPL closed at 210.25 according to Alpha Vantage."
+    )
+    workflow = build_graph(chat_model)
+
+    result = workflow.invoke(
+        {
+            "messages": [HumanMessage(content="Explain AAPL performance")],
+            "query": "Explain AAPL performance",
+            "errors": [],
+            "responses": [],
+        }
+    )
+
+    assert result["intent"].value == "market"
+    assert "AAPL" in result["final_response"]
+    assert "210.25" in result["final_response"]
+
+
 def test_basic_workflow_preserves_conversation_messages():
     monkeypatch_chat_model = Mock()
     structured_model = Mock()

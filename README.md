@@ -33,6 +33,18 @@ The Tax Education agent retrieves general tax information only from an allowlist
 set of official IRS pages. It provides educational context and source citations, does
 not retrieve arbitrary web URLs, and avoids personalized filing or legal advice.
 
+The Market Analysis agent uses Alpha Vantage as its primary market-data provider and
+yfinance as a fallback. Set `ALPHA_VANTAGE_API_KEY` to enable Alpha Vantage; if it is
+not configured or a provider request fails, the agent tries yfinance. The provider
+service caches successful quote and history responses for 30 minutes by default.
+Configure cache lifetime and retry count with `MARKET_CACHE_TTL_SECONDS` and
+`MARKET_REQUEST_RETRIES`.
+
+Market responses include the provider source and available timestamp or date. Alpha
+Vantage quote values may be delayed or end-of-day data, while yfinance fallback data
+is labeled as provider or delayed market data. If both providers fail, the agent reports
+that market data is unavailable rather than inventing prices.
+
 ## Run the application
 
 Start the command-line interface:
