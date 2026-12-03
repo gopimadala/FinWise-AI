@@ -3,7 +3,8 @@
 ```mermaid
 flowchart TD
     U([User query]) --> M["src/workflow/main.py<br/>run_query()"]
-    M --> S((START))
+    M --> C["MemorySaver checkpoint<br/>configurable thread_id"]
+    C --> S((START))
     S --> O["Orchestrator<br/>classify intent"]
 
     O -->|"Unknown or ambiguous"| Y["Synthesizer"]
@@ -32,3 +33,9 @@ workflow ends.
 
 The specialist nodes currently return placeholder responses; domain-specific agent
 logic has not yet been implemented.
+
+The CLI entry point creates a process-local `MemorySaver` checkpoint and assigns a
+LangGraph `thread_id` for session invocation. `src/workflow/graph.py` compiles the
+workflow with this checkpointer, allowing successive queries that use the same thread
+to retain shared conversation state. Checkpointed memory lasts only for the running
+application process.

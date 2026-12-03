@@ -25,8 +25,9 @@ OPENAI_TEMPERATURE=0.2
 ```
 
 Without an API key, the orchestrator uses keyword-based intent classification. The
-specialist agent nodes currently return placeholder responses and do not provide
-financial analysis.
+Finance Q&A requests return a configuration or service-availability response until
+an API key is configured. The remaining specialist agent nodes currently return
+placeholder responses and do not provide financial analysis.
 
 ## Run the application
 
@@ -35,6 +36,14 @@ Start the command-line interface:
 ```powershell
 uv run python -m src.workflow.main
 ```
+
+The CLI is interactive: enter queries in sequence, or type `quit` or `exit` to stop.
+
+The workflow entry point provides session-aware invocation: it creates an in-memory
+checkpoint and uses a LangGraph thread ID, so messages from successive calls in the
+same session can be retained. `run_query(query, session_id=None)` accepts an optional
+session ID; without one, it uses the CLI session. Checkpoint memory is process-local
+and is reset when the application restarts.
 
 The workflow entry point accepts a query, builds the LangGraph workflow, and invokes
 it. The flow is:
@@ -49,9 +58,11 @@ User query
 
 The workflow graph and state are defined in `src/workflow/graph.py` and
 `src/workflow/state.py`. The orchestrator is in `src/agents/orchestrator.py`, and
-response synthesis is in `src/agents/synthesizer.py`. The six specialist nodes are
-currently placeholders; their domain-specific implementations are planned for later
-milestones.
+response synthesis is in `src/agents/synthesizer.py`. The Finance Q&A specialist is
+implemented in `src/agents/finance_qa/agent.py`, with its system prompt in
+`src/core/prompts.py`. It provides general financial education responses while
+avoiding personalized investment recommendations and unsupported guarantees. The
+remaining specialist nodes are planned for later milestones.
 
 ## Tests
 
