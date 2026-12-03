@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 from langchain_core.language_models import BaseChatModel
 from langgraph.graph import END, START, StateGraph
+from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from src.agents.finance_qa.agent import finance_qa_agent
 from src.agents.orchestrator import AGENT_NODES, dispatch_agents, orchestrator_node
@@ -37,7 +38,10 @@ def _placeholder_agent(route: RouteIntent) -> Callable[[FinWiseState], dict]:
     return run_agent
 
 
-def build_graph(chat_model: BaseChatModel | None = None):
+def build_graph(
+    chat_model: BaseChatModel | None = None,
+    checkpointer: BaseCheckpointSaver | None = None,
+):
     graph = StateGraph(FinWiseState)
     graph.add_node(
         "orchestrator",
@@ -78,4 +82,4 @@ def build_graph(chat_model: BaseChatModel | None = None):
     graph.add_edge("news_synthesizer_agent", "synthesize")
     graph.add_edge("tax_education_agent", "synthesize")
     graph.add_edge("synthesize", END)
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)
