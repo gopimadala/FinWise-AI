@@ -3,6 +3,7 @@ from unittest.mock import Mock
 
 import pytest
 from langchain_core.messages import HumanMessage
+from langgraph.checkpoint.sqlite import SqliteSaver
 
 from src.core.llm import LLMConfigurationError
 from src.models.schemas import RouteIntent, RoutingDecision
@@ -13,7 +14,7 @@ from src.agents.orchestrator import (
 )
 from src.agents.synthesizer import synthesizer_node
 from src.workflow.graph import build_graph
-from src.workflow.main import run_query
+from src.workflow.main import create_session_id, run_query
 from src.workflow.state import FinWiseState
 
 
@@ -216,6 +217,11 @@ def test_basic_workflow_routes(monkeypatch, query, route):
         "src.agents.orchestrator.get_chat_model",
         Mock(side_effect=LLMConfigurationError("missing credential")),
     )
+    if route == "tax":
+        monkeypatch.setattr(
+            "src.agents.tax_education.agent.get_chat_model",
+            Mock(side_effect=LLMConfigurationError("missing credential")),
+        )
     workflow = build_graph()
 
     result = workflow.invoke(
@@ -231,7 +237,11 @@ def test_basic_workflow_routes(monkeypatch, query, route):
     assert result["final_response"]
 
 
-def test_basic_workflow_routes_multiple_intents():
+def test_basic_workflow_routes_multiple_intents(monkeypatch):
+    monkeypatch.setattr(
+        "src.agents.tax_education.agent.get_irs_resources",
+        Mock(return_value=[]),
+    )
     structured_model = Mock()
     structured_model.invoke.return_value = RoutingDecision(
         routes=[RouteIntent.MARKET, RouteIntent.TAX],
@@ -320,14 +330,73 @@ def test_basic_workflow_handles_empty_query():
     assert "cannot safely route" in result["final_response"]
 
 
-def test_main_passes_query_to_built_graph(monkeypatch):
+def test_main_passes_query_to_built_graph(monkeypatch, tmp_path):
     graph = Mock()
     graph.invoke.return_value = {"final_response": "Completed response"}
     build_graph = Mock(return_value=graph)
     monkeypatch.setattr("src.workflow.main.build_graph", build_graph)
+    monkeypatch.setattr(
+        "src.workflow.main.settings",
+        SimpleNamespace(checkpoint_db_path=tmp_path / "test-checkpoints.sqlite3"),
+    )
 
-    response = run_query("Explain inflation")
+    response = run_query("Explain inflation", session_id="session-1")
 
     assert response == "Completed response"
     graph.invoke.assert_called_once()
     assert graph.invoke.call_args.args[0]["query"] == "Explain inflation"
+    assert graph.invoke.call_args.kwargs["config"]["configurable"]["thread_id"] == "session-1"
+
+
+def test_main_keeps_distinct_sessions_in_separate_threads(monkeypatch, tmp_path):
+    graph = Mock()
+    graph.invoke.return_value = {"final_response": "Completed response"}
+    monkeypatch.setattr("src.workflow.main.build_graph", Mock(return_value=graph))
+    monkeypatch.setattr(
+        "src.workflow.main.settings",
+        SimpleNamespace(checkpoint_db_path=tmp_path / "checkpoints.sqlite3"),
+    )
+
+    run_query("Question one", session_id="user-one-session")
+    run_query("Question two", session_id="user-two-session")
+
+    thread_ids = [
+        call.kwargs["config"]["configurable"]["thread_id"]
+        for call in graph.invoke.call_args_list
+    ]
+    assert thread_ids == ["user-one-session", "user-two-session"]
+
+
+def test_main_persists_messages_for_the_same_session(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        "src.agents.orchestrator.get_chat_model",
+        Mock(side_effect=LLMConfigurationError("missing credential")),
+    )
+    monkeypatch.setattr(
+        "src.agents.synthesizer.get_chat_model",
+        Mock(side_effect=LLMConfigurationError("missing credential")),
+    )
+    database_path = tmp_path / "checkpoints.sqlite3"
+    monkeypatch.setattr(
+        "src.workflow.main.settings",
+        SimpleNamespace(checkpoint_db_path=database_path),
+    )
+    session_id = "persistent-session"
+
+    run_query("Tell me a joke", session_id=session_id)
+    run_query("Tell me another joke", session_id=session_id)
+
+    with SqliteSaver.from_conn_string(str(database_path)) as checkpoint:
+        graph = build_graph(checkpointer=checkpoint)
+        state = graph.get_state({"configurable": {"thread_id": session_id}})
+
+    user_messages = [
+        message.content
+        for message in state.values["messages"]
+        if isinstance(message, HumanMessage)
+    ]
+    assert user_messages == ["Tell me a joke", "Tell me another joke"]
+
+
+def test_create_session_id_generates_unique_ids():
+    assert create_session_id() != create_session_id()
