@@ -1,0 +1,94 @@
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+from langchain_core.messages import HumanMessage, SystemMessage
+
+from src.agents.finance_qa.agent import finance_qa_agent
+from src.core.llm import LLMConfigurationError
+from src.workflow.graph import build_graph
+
+
+def test_finance_qa_agent_generates_answer_from_llm():
+    chat_model = Mock()
+    chat_model.invoke.return_value = SimpleNamespace(
+        content="Inflation measures the increase in overall prices over time."
+    )
+
+    update = finance_qa_agent(
+        {"query": "What is inflation?", "messages": [HumanMessage(content="What is inflation?")]},
+        chat_model,
+    )
+
+    assert update["responses"] == [
+        "Inflation measures the increase in overall prices over time."
+    ]
+    messages = chat_model.invoke.call_args.args[0]
+    assert isinstance(messages[0], SystemMessage)
+    assert isinstance(messages[1], HumanMessage)
+
+
+def test_finance_qa_agent_handles_missing_query():
+    update = finance_qa_agent({"query": "  "}, Mock())
+
+    assert "provide a financial" in update["responses"][0].lower()
+
+
+def test_finance_qa_agent_handles_missing_llm_configuration(monkeypatch):
+    monkeypatch.setattr(
+        "src.agents.finance_qa.agent.get_chat_model",
+        Mock(side_effect=LLMConfigurationError("missing credential")),
+    )
+
+    update = finance_qa_agent({"query": "Explain compound interest"})
+
+    assert "OPENAI_API_KEY" in update["responses"][0]
+
+
+def test_finance_qa_agent_handles_provider_failure():
+    chat_model = Mock()
+    chat_model.invoke.side_effect = RuntimeError("provider unavailable")
+
+    update = finance_qa_agent({"query": "Explain compound interest"}, chat_model)
+
+    assert "currently unavailable" in update["responses"][0].lower()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "",
+        None,
+        [],
+    ],
+)
+def test_finance_qa_agent_handles_empty_model_response(content):
+    chat_model = Mock()
+    chat_model.invoke.return_value = SimpleNamespace(content=content)
+
+    update = finance_qa_agent({"query": "What is diversification?"}, chat_model)
+
+    assert "did not produce a response" in update["responses"][0].lower()
+
+
+def test_finance_qa_workflow_invokes_real_agent(monkeypatch):
+    monkeypatch.setattr(
+        "src.agents.orchestrator.get_chat_model",
+        Mock(side_effect=LLMConfigurationError("missing credential")),
+    )
+    chat_model = Mock()
+    chat_model.invoke.return_value = SimpleNamespace(
+        content="Compound interest means earned interest starts earning interest too."
+    )
+    workflow = build_graph(chat_model)
+
+    result = workflow.invoke(
+        {
+            "messages": [HumanMessage(content="Explain compound interest")],
+            "query": "Explain compound interest",
+            "responses": [],
+            "errors": [],
+        }
+    )
+
+    assert "compound interest" in result["final_response"].lower()
