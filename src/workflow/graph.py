@@ -1,0 +1,74 @@
+"""Build the LangGraph workflow for FinWise AI."""
+
+from collections.abc import Callable
+
+from langchain_core.language_models import BaseChatModel
+from langgraph.graph import END, START, StateGraph
+
+from src.agents.orchestrator import AGENT_NODES, dispatch_agents, orchestrator_node
+from src.agents.synthesizer import synthesizer_node
+from src.models.schemas import RouteIntent
+from src.workflow.state import FinWiseState
+
+
+AGENT_LABELS = {
+    RouteIntent.FINANCE_QA: "Finance Q&A",
+    RouteIntent.PORTFOLIO: "Portfolio analysis",
+    RouteIntent.MARKET: "Market analysis",
+    RouteIntent.GOAL_PLANNING: "Goal planning",
+    RouteIntent.NEWS: "Financial news",
+    RouteIntent.TAX: "Tax education",
+}
+
+
+def _placeholder_agent(route: RouteIntent) -> Callable[[FinWiseState], dict]:
+    label = AGENT_LABELS[route]
+
+    def run_agent(state: FinWiseState) -> dict:
+        query = state.get("query", "")
+        return {
+            "responses": [
+                f"{label} agent received the request: {query}. "
+                "This specialist agent is not implemented yet."
+            ]
+        }
+
+    return run_agent
+
+
+def build_graph(chat_model: BaseChatModel | None = None):
+    graph = StateGraph(FinWiseState)
+    graph.add_node(
+        "orchestrator",
+        lambda state: orchestrator_node(state, chat_model),
+    )
+    for route, node_name in AGENT_NODES.items():
+        graph.add_node(node_name, _placeholder_agent(route))
+    graph.add_node(
+        "synthesize",
+        lambda state: synthesizer_node(state, chat_model),
+    )
+
+    graph.add_edge(START, "orchestrator")
+    graph.add_conditional_edges(
+        "orchestrator",
+        dispatch_agents,
+        {
+            "finance_qa_agent": "finance_qa_agent",
+            "portfolio_analysis_agent": "portfolio_analysis_agent",
+            "market_analysis_agent": "market_analysis_agent",
+            "goal_planning_agent": "goal_planning_agent",
+            "news_synthesizer_agent": "news_synthesizer_agent",
+            "tax_education_agent": "tax_education_agent",
+            "synthesize": "synthesize",
+        },
+    )
+
+    graph.add_edge("finance_qa_agent", "synthesize")
+    graph.add_edge("portfolio_analysis_agent", "synthesize")
+    graph.add_edge("market_analysis_agent", "synthesize")
+    graph.add_edge("goal_planning_agent", "synthesize")
+    graph.add_edge("news_synthesizer_agent", "synthesize")
+    graph.add_edge("tax_education_agent", "synthesize")
+    graph.add_edge("synthesize", END)
+    return graph.compile()

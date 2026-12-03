@@ -1,0 +1,333 @@
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+from langchain_core.messages import HumanMessage
+
+from src.core.llm import LLMConfigurationError
+from src.models.schemas import RouteIntent, RoutingDecision
+from src.agents.orchestrator import (
+    classify_intent,
+    dispatch_agents,
+    orchestrator_node,
+)
+from src.agents.synthesizer import synthesizer_node
+from src.workflow.graph import build_graph
+from src.workflow.main import run_query
+from src.workflow.state import FinWiseState
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("Explain inflation", RouteIntent.FINANCE_QA),
+        ("Analyze my portfolio allocation", RouteIntent.PORTFOLIO),
+        ("What happened to the stock market", RouteIntent.MARKET),
+        ("How much should I save for retirement", RouteIntent.GOAL_PLANNING),
+        ("Summarize today's financial news", RouteIntent.NEWS),
+        ("What tax deduction is available", RouteIntent.TAX),
+        ("Tell me a joke", RouteIntent.UNKNOWN),
+    ],
+)
+def test_classifier_heuristic_routes(monkeypatch, query, expected):
+    monkeypatch.setattr(
+        "src.agents.orchestrator.get_chat_model",
+        Mock(side_effect=LLMConfigurationError("missing credential")),
+    )
+
+    decision = classify_intent(query)
+
+    assert decision.routes == [expected]
+
+
+def test_classifier_uses_structured_llm_output():
+    structured_model = Mock()
+    structured_model.invoke.return_value = RoutingDecision(
+        routes=[RouteIntent.MARKET],
+        ambiguous=False,
+        reason="The request mentions market information.",
+    )
+    chat_model = Mock()
+    chat_model.with_structured_output.return_value = structured_model
+
+    decision = classify_intent("How did AAPL perform?", chat_model)
+
+    assert decision.routes == [RouteIntent.MARKET]
+    assert decision.ambiguous is False
+    chat_model.with_structured_output.assert_called_once_with(RoutingDecision)
+
+
+def test_classifier_accepts_structured_dict_output():
+    structured_model = Mock()
+    structured_model.invoke.return_value = {
+        "routes": ["tax"],
+        "ambiguous": False,
+        "reason": "The query mentions tax.",
+    }
+    chat_model = Mock()
+    chat_model.with_structured_output.return_value = structured_model
+
+    decision = classify_intent("Explain an IRA contribution", chat_model)
+
+    assert decision.routes == [RouteIntent.TAX]
+    assert decision.reason == "The query mentions tax."
+
+
+def test_classifier_rejects_malformed_structured_output():
+    structured_model = Mock()
+    structured_model.invoke.return_value = {
+        "routes": ["not-a-real-route"],
+        "ambiguous": False,
+    }
+    chat_model = Mock()
+    chat_model.with_structured_output.return_value = structured_model
+
+    decision = classify_intent("Explain inflation", chat_model)
+
+    assert decision.routes == [RouteIntent.FINANCE_QA]
+    assert "fallback" in decision.reason.lower()
+
+
+def test_workflow_state_accepts_typed_fields():
+    state: FinWiseState = {
+        "query": "Explain inflation",
+        "intent": RouteIntent.FINANCE_QA,
+        "routes": [RouteIntent.FINANCE_QA],
+        "responses": [],
+        "errors": [],
+    }
+
+    assert state["intent"] == RouteIntent.FINANCE_QA
+    assert state["routes"] == [RouteIntent.FINANCE_QA]
+
+
+def test_orchestrator_preserves_existing_errors(monkeypatch):
+    monkeypatch.setattr(
+        "src.agents.orchestrator.get_chat_model",
+        Mock(side_effect=LLMConfigurationError("missing credential")),
+    )
+    state: FinWiseState = {
+        "query": "Tell me a joke",
+        "errors": ["existing error"],
+    }
+
+    update = orchestrator_node(state)
+
+    assert update["intent"] == RouteIntent.UNKNOWN
+    assert update["routes"] == [RouteIntent.UNKNOWN]
+    assert len(update["errors"]) == 2
+
+
+def test_classifier_empty_query():
+    decision = classify_intent("  ")
+
+    assert decision.routes == [RouteIntent.UNKNOWN]
+    assert decision.ambiguous is True
+
+
+def test_classifier_falls_back_when_structured_output_fails():
+    chat_model = Mock()
+    chat_model.with_structured_output.side_effect = RuntimeError("invalid response")
+
+    decision = classify_intent("Explain tax deductions", chat_model)
+
+    assert decision.routes == [RouteIntent.TAX]
+    assert decision.ambiguous is False
+
+
+def test_dispatch_sends_query_to_one_matching_agent():
+    state = {
+        "query": "Explain interest",
+        "routes": [RouteIntent.FINANCE_QA],
+        "errors": [],
+    }
+
+    sends = dispatch_agents(state)
+
+    assert len(sends) == 1
+    assert sends[0].node == "finance_qa_agent"
+    assert sends[0].arg == {"query": "Explain interest", "route": RouteIntent.FINANCE_QA}
+
+
+def test_dispatch_sends_query_to_multiple_agents():
+    state = {
+        "query": "Compare market performance and tax deductions",
+        "routes": [RouteIntent.MARKET, RouteIntent.TAX],
+        "errors": [],
+    }
+
+    sends = dispatch_agents(state)
+
+    assert [send.node for send in sends] == ["market_analysis_agent", "tax_education_agent"]
+    assert all(send.arg["query"] == state["query"] for send in sends)
+
+
+def test_dispatch_unknown_request_goes_to_synthesizer():
+    state = {
+        "routes": [RouteIntent.UNKNOWN],
+        "errors": ["The request is ambiguous or outside the available specialist routes."],
+    }
+
+    assert dispatch_agents(state) == "synthesize"
+
+
+def test_aggregate_response(monkeypatch):
+    monkeypatch.setattr(
+        "src.agents.synthesizer.get_chat_model",
+        Mock(side_effect=LLMConfigurationError("missing credential")),
+    )
+    state = {"responses": ["First response", "Second response"]}
+
+    update = synthesizer_node(state)
+
+    assert "First response" in update["final_response"]
+    assert "Second response" in update["final_response"]
+
+
+def test_aggregate_response_synthesizes_multiple_responses(monkeypatch):
+    chat_model = Mock()
+    chat_model.invoke.return_value = SimpleNamespace(
+        content="The market and tax routes are ready for specialist processing."
+    )
+    state = {"responses": ["Market route prepared", "Tax route prepared"]}
+
+    update = synthesizer_node(state, chat_model)
+
+    assert update["final_response"] == (
+        "The market and tax routes are ready for specialist processing."
+    )
+    chat_model.invoke.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("query", "route"),
+    [
+        ("Explain compound interest", "finance_qa"),
+        ("Analyze my portfolio", "portfolio"),
+        ("Get market stock performance", "market"),
+        ("Plan my retirement savings goal", "goal_planning"),
+        ("Summarize financial news", "news"),
+        ("Explain IRS tax rules", "tax"),
+        ("Tell me a joke", "unknown"),
+    ],
+)
+def test_basic_workflow_routes(monkeypatch, query, route):
+    monkeypatch.setattr(
+        "src.agents.orchestrator.get_chat_model",
+        Mock(side_effect=LLMConfigurationError("missing credential")),
+    )
+    workflow = build_graph()
+
+    result = workflow.invoke(
+        {
+            "messages": [HumanMessage(content=query)],
+            "query": query,
+            "errors": [],
+            "responses": [],
+        }
+    )
+
+    assert result["intent"].value == route
+    assert result["final_response"]
+
+
+def test_basic_workflow_routes_multiple_intents():
+    structured_model = Mock()
+    structured_model.invoke.return_value = RoutingDecision(
+        routes=[RouteIntent.MARKET, RouteIntent.TAX],
+        ambiguous=False,
+    )
+    chat_model = Mock()
+    chat_model.with_structured_output.return_value = structured_model
+    chat_model.invoke.return_value = SimpleNamespace(
+        content="Market analysis and tax education routes are prepared."
+    )
+    workflow = build_graph(chat_model)
+
+    result = workflow.invoke(
+        {
+            "messages": [HumanMessage(content="Compare market and tax information")],
+            "query": "Compare market and tax information",
+            "errors": [],
+            "responses": [],
+        }
+    )
+
+    assert result["routes"] == [RouteIntent.MARKET, RouteIntent.TAX]
+    assert "market analysis" in result["final_response"].lower()
+    assert "tax education" in result["final_response"].lower()
+
+
+def test_basic_workflow_accepts_injected_chat_model():
+    structured_model = Mock()
+    structured_model.invoke.return_value = RoutingDecision(
+        routes=[RouteIntent.PORTFOLIO],
+        ambiguous=False,
+    )
+    chat_model = Mock()
+    chat_model.with_structured_output.return_value = structured_model
+    workflow = build_graph(chat_model)
+
+    result = workflow.invoke(
+        {
+            "messages": [HumanMessage(content="Review my holdings")],
+            "query": "Review my holdings",
+            "errors": [],
+            "responses": [],
+        }
+    )
+
+    assert result["intent"] == RouteIntent.PORTFOLIO
+    assert result["routes"] == [RouteIntent.PORTFOLIO]
+
+
+def test_basic_workflow_preserves_conversation_messages():
+    monkeypatch_chat_model = Mock()
+    structured_model = Mock()
+    structured_model.invoke.return_value = RoutingDecision(
+        routes=[RouteIntent.FINANCE_QA],
+        ambiguous=False,
+    )
+    monkeypatch_chat_model.with_structured_output.return_value = structured_model
+    workflow = build_graph(monkeypatch_chat_model)
+
+    result = workflow.invoke(
+        {
+            "messages": [HumanMessage(content="Explain inflation")],
+            "query": "Explain inflation",
+            "errors": [],
+            "responses": [],
+        }
+    )
+
+    assert len(result["messages"]) >= 1
+    assert result["messages"][0].content == "Explain inflation"
+
+
+def test_basic_workflow_handles_empty_query():
+    workflow = build_graph()
+
+    result = workflow.invoke(
+        {
+            "messages": [],
+            "query": "",
+            "errors": [],
+            "responses": [],
+        }
+    )
+
+    assert result["intent"] == RouteIntent.UNKNOWN
+    assert "cannot safely route" in result["final_response"]
+
+
+def test_main_passes_query_to_built_graph(monkeypatch):
+    graph = Mock()
+    graph.invoke.return_value = {"final_response": "Completed response"}
+    build_graph = Mock(return_value=graph)
+    monkeypatch.setattr("src.workflow.main.build_graph", build_graph)
+
+    response = run_query("Explain inflation")
+
+    assert response == "Completed response"
+    graph.invoke.assert_called_once()
+    assert graph.invoke.call_args.args[0]["query"] == "Explain inflation"
