@@ -12,6 +12,9 @@ class Settings:
     openai_model: str = "gpt-4o-mini"
     openai_temperature: float = 0.2
     checkpoint_db_path: Path = Path.home() / ".finwise-ai" / "checkpoints.sqlite3"
+    alpha_vantage_api_key: str = ""
+    market_cache_ttl_seconds: int = 1800
+    market_request_retries: int = 2
 
     def __post_init__(self) -> None:
         api_key = self.openai_api_key.strip()
@@ -33,6 +36,15 @@ class Settings:
             "checkpoint_db_path",
             Path(self.checkpoint_db_path).expanduser(),
         )
+        object.__setattr__(
+            self,
+            "alpha_vantage_api_key",
+            self.alpha_vantage_api_key.strip(),
+        )
+        if self.market_cache_ttl_seconds < 1:
+            raise ValueError("MARKET_CACHE_TTL_SECONDS must be at least 1.")
+        if self.market_request_retries < 0:
+            raise ValueError("MARKET_REQUEST_RETRIES must be at least 0.")
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -56,11 +68,27 @@ class Settings:
                 Path.home() / ".finwise-ai" / "checkpoints.sqlite3"
             )
 
+        alpha_vantage_api_key = os.getenv("ALPHA_VANTAGE_API_KEY", "").strip()
+        try:
+            market_cache_ttl_seconds = int(
+                os.getenv("MARKET_CACHE_TTL_SECONDS", "1800").strip()
+            )
+            market_request_retries = int(
+                os.getenv("MARKET_REQUEST_RETRIES", "2").strip()
+            )
+        except ValueError as exc:
+            raise ValueError(
+                "MARKET_CACHE_TTL_SECONDS and MARKET_REQUEST_RETRIES must be integers."
+            ) from exc
+
         return cls(
             openai_api_key=api_key,
             openai_model=model,
             openai_temperature=temperature,
             checkpoint_db_path=Path(checkpoint_db_path),
+            alpha_vantage_api_key=alpha_vantage_api_key,
+            market_cache_ttl_seconds=market_cache_ttl_seconds,
+            market_request_retries=market_request_retries,
         )
 
 
