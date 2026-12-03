@@ -43,6 +43,17 @@ uv run python -m src.workflow.main
 
 The CLI is interactive: enter queries in sequence, or type `quit` or `exit` to stop.
 
+Start the Streamlit interface:
+
+```powershell
+uv run streamlit run src/web_app/streamlit_app.py
+```
+
+The interface provides a conversational chat session, portfolio holdings input with
+allocation visualization, and a market ticker request panel. The Streamlit session
+uses the same LangGraph workflow and SQLite checkpointer as the CLI, so conversation
+history is retained while the application process is running.
+
 The workflow entry point provides session-aware invocation: it creates an in-memory
 checkpoint and uses a LangGraph thread ID, so messages from successive calls in the
 same session can be retained. `run_query(query, session_id=None)` accepts an optional
