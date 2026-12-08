@@ -8,6 +8,7 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from src.agents.finance_qa.agent import finance_qa_agent
 from src.agents.market_analysis.agent import market_analysis_agent
+from src.agents.portfolio_analysis.agent import portfolio_analysis_agent
 from src.agents.tax_education.agent import tax_education_agent
 from src.agents.orchestrator import AGENT_NODES, dispatch_agents, orchestrator_node
 from src.agents.synthesizer import synthesizer_node
@@ -64,6 +65,11 @@ def build_graph(
             graph.add_node(
                 node_name,
                 lambda state: market_analysis_agent(state, chat_model),
+            )
+        elif route == RouteIntent.PORTFOLIO:
+            graph.add_node(
+                node_name,
+                lambda state: portfolio_analysis_agent(state, chat_model),
             )
         else:
             graph.add_node(node_name, _placeholder_agent(route))

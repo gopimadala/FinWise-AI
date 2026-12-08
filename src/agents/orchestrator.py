@@ -112,7 +112,15 @@ def dispatch_agents(state: FinWiseState) -> list[Send] | str:
 
     query = state.get("query", "")
     return [
-        Send(AGENT_NODES[route], {"query": query, "route": route})
+        Send(
+            AGENT_NODES[route],
+            {
+                "query": query,
+                "route": route,
+                "messages": state.get("messages", []),
+                "portfolio": state.get("portfolio"),
+            },
+        )
         for route in routes
         if route in AGENT_NODES
     ] or "synthesize"

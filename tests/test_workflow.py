@@ -145,13 +145,40 @@ def test_dispatch_sends_query_to_one_matching_agent():
         "query": "Explain interest",
         "routes": [RouteIntent.FINANCE_QA],
         "errors": [],
+        "messages": [HumanMessage(content="Explain interest")],
     }
 
     sends = dispatch_agents(state)
 
     assert len(sends) == 1
     assert sends[0].node == "finance_qa_agent"
-    assert sends[0].arg == {"query": "Explain interest", "route": RouteIntent.FINANCE_QA}
+    assert sends[0].arg["query"] == "Explain interest"
+    assert sends[0].arg["route"] == RouteIntent.FINANCE_QA
+    assert sends[0].arg["messages"] == state["messages"]
+    assert sends[0].arg["portfolio"] is None
+
+
+def test_dispatch_preserves_structured_portfolio_state():
+    portfolio = {
+        "holdings": [
+            {"ticker": "AAPL", "value": 100},
+            {"ticker": "BND", "value": 100},
+        ]
+    }
+    state = {
+        "query": "Analyze this portfolio",
+        "routes": [RouteIntent.PORTFOLIO],
+        "errors": [],
+        "messages": [HumanMessage(content="Analyze this portfolio")],
+        "portfolio": portfolio,
+    }
+
+    sends = dispatch_agents(state)
+
+    assert len(sends) == 1
+    assert sends[0].node == "portfolio_analysis_agent"
+    assert sends[0].arg["portfolio"] == portfolio
+    assert sends[0].arg["messages"] == state["messages"]
 
 
 def test_dispatch_sends_query_to_multiple_agents():
@@ -270,6 +297,41 @@ def test_basic_workflow_routes_multiple_intents(monkeypatch):
     assert result["routes"] == [RouteIntent.MARKET, RouteIntent.TAX]
     assert "market analysis" in result["final_response"].lower()
     assert "tax education" in result["final_response"].lower()
+
+
+def test_basic_workflow_invokes_real_portfolio_agent(monkeypatch):
+    monkeypatch.setattr(
+        "src.agents.orchestrator.get_chat_model",
+        Mock(side_effect=LLMConfigurationError("missing credential")),
+    )
+    monkeypatch.setattr(
+        "src.agents.portfolio_analysis.agent.get_chat_model",
+        Mock(side_effect=LLMConfigurationError("missing credential")),
+    )
+    workflow = build_graph()
+
+    result = workflow.invoke(
+        {
+            "messages": [
+                HumanMessage(
+                    content=(
+                        "Analyze this portfolio: "
+                        "AAPL,5000\nMSFT,3000\nBND,2000"
+                    )
+                )
+            ],
+            "query": (
+                "Analyze this portfolio: "
+                "AAPL,5000\nMSFT,3000\nBND,2000"
+            ),
+            "errors": [],
+            "responses": [],
+        }
+    )
+
+    assert result["intent"] == RouteIntent.PORTFOLIO
+    assert "50.00%" in result["final_response"]
+    assert "Effective number of holdings" in result["final_response"]
 
 
 def test_basic_workflow_accepts_injected_chat_model():

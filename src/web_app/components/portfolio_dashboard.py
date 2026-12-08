@@ -50,9 +50,7 @@ def render_portfolio_dashboard() -> None:
             from src.web_app.components.chat import send_chat_query
 
             session_id = st.session_state.finwise_session_id
-            portfolio_summary = "; ".join(
-                f"{ticker}: {weight:.2%}" for ticker, weight in holdings
-            )
+            portfolio_summary = holding_text.strip()
             try:
                 response = send_chat_query(
                     "Analyze this portfolio allocation and explain the concentration "

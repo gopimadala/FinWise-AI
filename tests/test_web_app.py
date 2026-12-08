@@ -59,6 +59,12 @@ def test_parse_holdings_combines_duplicate_tickers():
     assert holdings == [("AAPL", 1.0)]
 
 
+def test_parse_holdings_trims_ticker_whitespace():
+    holdings = parse_holdings("  brk.b  ,100\nMSFT,300")
+
+    assert holdings == [("BRK.B", 0.25), ("MSFT", 0.75)]
+
+
 def test_normalize_ticker():
     assert normalize_ticker("  brk.b $ ") == "BRK.B"
 
