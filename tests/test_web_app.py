@@ -3,7 +3,10 @@ from unittest.mock import Mock
 import pytest
 
 from src.web_app.charts import market_history_chart, portfolio_allocation_chart
-from src.web_app.components.chat import send_chat_query
+from src.web_app.components.chat import (
+    format_agent_labels,
+    send_chat_query,
+)
 from src.web_app.components.market_dashboard import normalize_ticker
 from src.web_app.components.portfolio_dashboard import parse_holdings
 
@@ -19,6 +22,12 @@ def test_send_chat_query_passes_session_id(monkeypatch):
 
     assert response == "A response"
     run_query.assert_called_once_with("Explain inflation", "session-123")
+
+
+def test_format_agent_labels_names_all_routed_agents():
+    assert format_agent_labels(["market", "tax"]) == (
+        "Market analysis, Tax education"
+    )
 
 
 def test_parse_holdings_normalizes_values():

@@ -27,7 +27,7 @@ def render_market_dashboard() -> None:
         with st.spinner(f"Retrieving information for {ticker}..."):
             try:
                 response = send_chat_query(
-                    f"Provide current educational market information for {ticker}. "
+                    f"Provide current market information for {ticker}. "
                     "Include the data source and timestamp when available.",
                     st.session_state.finwise_session_id,
                 )

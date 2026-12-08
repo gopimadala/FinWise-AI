@@ -14,8 +14,11 @@ def create_session_id() -> str:
     return str(uuid4())
 
 
-def run_query(query: str, session_id: str | None = None) -> str:
-    """Run a query in an isolated, SQLite-checkpointed session."""
+def run_query_with_metadata(
+    query: str,
+    session_id: str | None = None,
+) -> dict:
+    """Run a query and return the response with routed specialist agents."""
     thread_id = create_session_id() if session_id is None else session_id.strip()
     if not thread_id:
         raise ValueError("session_id must not be empty.")
@@ -32,7 +35,18 @@ def run_query(query: str, session_id: str | None = None) -> str:
             },
             config={"configurable": {"thread_id": thread_id}},
         )
-    return result["final_response"]
+    agents = []
+    for route in result.get("routes", []):
+        agents.append(route.value if hasattr(route, "value") else str(route))
+    return {
+        "response": result["final_response"],
+        "agents": agents,
+    }
+
+
+def run_query(query: str, session_id: str | None = None) -> str:
+    """Run a query and return only the user-facing response."""
+    return run_query_with_metadata(query, session_id)["response"]
 
 
 def main() -> None:

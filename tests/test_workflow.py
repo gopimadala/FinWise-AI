@@ -14,7 +14,11 @@ from src.agents.orchestrator import (
 )
 from src.agents.synthesizer import synthesizer_node
 from src.workflow.graph import build_graph
-from src.workflow.main import create_session_id, run_query
+from src.workflow.main import (
+    create_session_id,
+    run_query,
+    run_query_with_metadata,
+)
 from src.workflow.state import FinWiseState
 
 
@@ -383,7 +387,10 @@ def test_basic_workflow_handles_empty_query():
 
 def test_main_passes_query_to_built_graph(monkeypatch, tmp_path):
     graph = Mock()
-    graph.invoke.return_value = {"final_response": "Completed response"}
+    graph.invoke.return_value = {
+        "final_response": "Completed response",
+        "routes": [RouteIntent.FINANCE_QA],
+    }
     build_graph = Mock(return_value=graph)
     monkeypatch.setattr("src.workflow.main.build_graph", build_graph)
     monkeypatch.setattr(
@@ -397,6 +404,26 @@ def test_main_passes_query_to_built_graph(monkeypatch, tmp_path):
     graph.invoke.assert_called_once()
     assert graph.invoke.call_args.args[0]["query"] == "Explain inflation"
     assert graph.invoke.call_args.kwargs["config"]["configurable"]["thread_id"] == "session-1"
+
+
+def test_main_returns_routed_agents_with_response(monkeypatch, tmp_path):
+    graph = Mock()
+    graph.invoke.return_value = {
+        "final_response": "Market and tax guidance",
+        "routes": [RouteIntent.MARKET, RouteIntent.TAX],
+    }
+    monkeypatch.setattr("src.workflow.main.build_graph", Mock(return_value=graph))
+    monkeypatch.setattr(
+        "src.workflow.main.settings",
+        SimpleNamespace(checkpoint_db_path=tmp_path / "test-checkpoints.sqlite3"),
+    )
+
+    result = run_query_with_metadata("Compare market and tax", "session-2")
+
+    assert result == {
+        "response": "Market and tax guidance",
+        "agents": ["market", "tax"],
+    }
 
 
 def test_main_keeps_distinct_sessions_in_separate_threads(monkeypatch, tmp_path):
