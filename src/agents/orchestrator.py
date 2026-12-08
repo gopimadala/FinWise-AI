@@ -24,12 +24,21 @@ def _heuristic_intent(query: str) -> RouteIntent:
     normalized = query.lower()
 
     keyword_routes = (
-        (RouteIntent.PORTFOLIO, ("portfolio", "allocation", "diversification", "holding")),
+        (
+            RouteIntent.PORTFOLIO,
+            ("portfolio", "allocation", "diversification", "holding"),
+        ),
         (RouteIntent.MARKET, ("stock", "market", "ticker", "price", "performance")),
-        (RouteIntent.GOAL_PLANNING, ("goal", "save", "savings", "retirement", "future value")),
+        (
+            RouteIntent.GOAL_PLANNING,
+            ("goal", "save", "savings", "retirement", "future value"),
+        ),
         (RouteIntent.NEWS, ("news", "headline", "article", "announcement")),
         (RouteIntent.TAX, ("tax", "irs", "deduction", "401k", "ira")),
-        (RouteIntent.FINANCE_QA, ("finance", "financial", "interest", "inflation", "invest")),
+        (
+            RouteIntent.FINANCE_QA,
+            ("finance", "financial", "interest", "inflation", "invest"),
+        ),
     )
     matches = [
         intent
@@ -96,7 +105,9 @@ def orchestrator_node(
     routes = list(dict.fromkeys(decision.routes))
     errors = list(state.get("errors", []))
     if decision.ambiguous or RouteIntent.UNKNOWN in routes:
-        errors.append("The request is ambiguous or outside the available specialist routes.")
+        errors.append(
+            "The request is ambiguous or outside the available specialist routes."
+        )
 
     return {
         "intent": routes[0],

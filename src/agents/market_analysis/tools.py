@@ -13,7 +13,9 @@ def normalize_market_ticker(ticker: str) -> str:
 def extract_market_ticker(query: str) -> str:
     """Extract a likely ticker from a market query."""
     normalized = query.strip()
-    for candidate in re.findall(r"\b[A-Z][A-Z0-9]{0,4}(?:\.[A-Z])?\b", normalized.upper()):
+    for candidate in re.findall(
+        r"\b[A-Z][A-Z0-9]{0,4}(?:\.[A-Z])?\b", normalized.upper()
+    ):
         if candidate not in {
             "A",
             "AN",

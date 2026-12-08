@@ -81,8 +81,7 @@ def tax_education_agent(
 
     resource_context, citations = _build_resource_context(resources)
     retrieval_note = (
-        "Trusted IRS context is available below:\n"
-        f"{resource_context}"
+        f"Trusted IRS context is available below:\n{resource_context}"
         if resource_context
         else (
             "No usable IRS context was retrieved. Do not claim current tax limits, "

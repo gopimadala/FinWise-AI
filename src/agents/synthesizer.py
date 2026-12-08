@@ -56,6 +56,8 @@ def synthesizer_node(
             for item in content
         )
     if not str(content).strip():
-        logger.warning("Synthesis model returned an empty response; using agent results.")
+        logger.warning(
+            "Synthesis model returned an empty response; using agent results."
+        )
         return {"final_response": fallback_response}
     return {"final_response": str(content).strip()}

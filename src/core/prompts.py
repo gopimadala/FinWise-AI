@@ -1,6 +1,5 @@
 """Prompt templates for FinWise AI."""
 
-
 FINANCE_QA_SYSTEM_PROMPT = """You are the Finance Q&A agent for FinWise AI.
 
 Your role is to explain general financial concepts, terminology, and widely accepted

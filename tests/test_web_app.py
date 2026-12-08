@@ -25,9 +25,7 @@ def test_send_chat_query_passes_session_id(monkeypatch):
 
 
 def test_format_agent_labels_names_all_routed_agents():
-    assert format_agent_labels(["market", "tax"]) == (
-        "Market analysis, Tax education"
-    )
+    assert format_agent_labels(["market", "tax"]) == ("Market analysis, Tax education")
 
 
 def test_parse_holdings_normalizes_values():
@@ -70,9 +68,7 @@ def test_normalize_ticker():
 
 
 def test_portfolio_chart_contains_normalized_values():
-    figure = portfolio_allocation_chart(
-        [("AAPL", 0.6), ("MSFT", 0.4)]
-    )
+    figure = portfolio_allocation_chart([("AAPL", 0.6), ("MSFT", 0.4)])
 
     assert figure.data[0].labels == ("AAPL", "MSFT")
     assert figure.data[0].values == (0.6, 0.4)

@@ -70,9 +70,7 @@ def test_verify_openai_connection_handles_success(monkeypatch):
     )
     create_completion = Mock(return_value=response)
     client = SimpleNamespace(
-        chat=SimpleNamespace(
-            completions=SimpleNamespace(create=create_completion)
-        )
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create_completion))
     )
     monkeypatch.setattr("src.core.llm.get_openai_client", Mock(return_value=client))
     config = Settings(

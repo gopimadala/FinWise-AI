@@ -16,7 +16,10 @@ def test_finance_qa_agent_generates_answer_from_llm():
     )
 
     update = finance_qa_agent(
-        {"query": "What is inflation?", "messages": [HumanMessage(content="What is inflation?")]},
+        {
+            "query": "What is inflation?",
+            "messages": [HumanMessage(content="What is inflation?")],
+        },
         chat_model,
     )
 

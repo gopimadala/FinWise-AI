@@ -18,7 +18,10 @@ def test_select_irs_resources_matches_common_tax_topics():
     resources = select_irs_resources("Explain Roth IRA contribution rules")
 
     assert resources
-    assert "ira" in resources[0]["title"].lower() or "retirement" in resources[0]["title"].lower()
+    assert (
+        "ira" in resources[0]["title"].lower()
+        or "retirement" in resources[0]["title"].lower()
+    )
 
 
 def test_select_irs_resources_defaults_to_general_publication():

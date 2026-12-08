@@ -52,9 +52,7 @@ def market_analysis_agent(
     ticker = extract_market_ticker(query)
     if not ticker:
         return {
-            "responses": [
-                "Please include a valid ticker symbol, such as AAPL or MSFT."
-            ]
+            "responses": ["Please include a valid ticker symbol, such as AAPL or MSFT."]
         }
 
     if chat_model is None:
@@ -95,7 +93,9 @@ def market_analysis_agent(
             f"Freshness: {quote.get('freshness')}"
         )
     else:
-        quote_context = f"Quote unavailable: {quote.get('error', 'Unknown quote error.')}"
+        quote_context = (
+            f"Quote unavailable: {quote.get('error', 'Unknown quote error.')}"
+        )
 
     if usable_history:
         history_rows = history.get("history", [])

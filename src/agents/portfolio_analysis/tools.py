@@ -93,9 +93,7 @@ def parse_portfolio_holdings(
             elif isinstance(item, dict):
                 normalized_holdings.append(item)
             elif isinstance(item, (tuple, list)) and len(item) == 2:
-                normalized_holdings.append(
-                    {"ticker": str(item[0]), "value": item[1]}
-                )
+                normalized_holdings.append({"ticker": str(item[0]), "value": item[1]})
             elif isinstance(item, str):
                 values = _parse_text_holdings(item)
                 normalized_holdings.extend(

@@ -39,7 +39,9 @@ def get_chat_model(config: Settings | None = None) -> ChatOpenAI:
             api_key=configured_settings.openai_api_key,
         )
     except Exception as exc:
-        raise LLMConfigurationError("Could not initialize the configured chat model.") from exc
+        raise LLMConfigurationError(
+            "Could not initialize the configured chat model."
+        ) from exc
 
 
 def verify_openai_connection(config: Settings | None = None) -> str:

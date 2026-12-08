@@ -48,14 +48,9 @@ def render_chat() -> None:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
             if message["role"] == "assistant" and message.get("agents"):
-                st.caption(
-                    "Agents called: "
-                    + format_agent_labels(message["agents"])
-                )
+                st.caption("Agents called: " + format_agent_labels(message["agents"]))
 
-    prompt = st.chat_input(
-        "Ask about finance, markets, goals, portfolio, news, or tax"
-    )
+    prompt = st.chat_input("Ask about finance, markets, goals, portfolio, news, or tax")
     if not prompt:
         return
 

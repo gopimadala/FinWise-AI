@@ -14,7 +14,13 @@ IRS_RESOURCE_CATALOG: tuple[dict[str, str | tuple[str, ...]], ...] = (
     {
         "title": "IRS: Credits and deductions",
         "url": "https://www.irs.gov/credits-deductions",
-        "keywords": ("credit", "deduction", "deductions", "itemize", "standard deduction"),
+        "keywords": (
+            "credit",
+            "deduction",
+            "deductions",
+            "itemize",
+            "standard deduction",
+        ),
     },
     {
         "title": "IRS: Retirement plans",
@@ -139,7 +145,11 @@ def fetch_irs_resource(
     parser.feed(html)
     text = " ".join(parser.parts)
     if not text:
-        return {"title": title, "url": url, "error": "IRS resource contained no usable text."}
+        return {
+            "title": title,
+            "url": url,
+            "error": "IRS resource contained no usable text.",
+        }
 
     return {"title": title, "url": url, "text": text[:12_000]}
 

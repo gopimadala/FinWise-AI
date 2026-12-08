@@ -111,17 +111,16 @@ def test_portfolio_agent_generates_deterministic_answer():
     update = portfolio_analysis_agent(
         {
             "query": "AAPL,5000\nMSFT,3000\nBND,2000",
-            "messages": [
-                HumanMessage(content="AAPL,5000\nMSFT,3000\nBND,2000")
-            ],
+            "messages": [HumanMessage(content="AAPL,5000\nMSFT,3000\nBND,2000")],
         },
         Mock(),
     )
 
     assert "AAPL: 50.00%" in update["responses"][0]
     assert "Top-three concentration" in update["responses"][0]
-    assert "not provide personalized investment recommendations" in (
-        update["responses"][0]
+    assert (
+        "not provide personalized investment recommendations"
+        in (update["responses"][0])
     )
 
 

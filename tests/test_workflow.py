@@ -190,14 +190,19 @@ def test_dispatch_sends_query_to_multiple_agents():
 
     sends = dispatch_agents(state)
 
-    assert [send.node for send in sends] == ["market_analysis_agent", "tax_education_agent"]
+    assert [send.node for send in sends] == [
+        "market_analysis_agent",
+        "tax_education_agent",
+    ]
     assert all(send.arg["query"] == state["query"] for send in sends)
 
 
 def test_dispatch_unknown_request_goes_to_synthesizer():
     state = {
         "routes": [RouteIntent.UNKNOWN],
-        "errors": ["The request is ambiguous or outside the available specialist routes."],
+        "errors": [
+            "The request is ambiguous or outside the available specialist routes."
+        ],
     }
 
     assert dispatch_agents(state) == "synthesize"
@@ -314,16 +319,10 @@ def test_basic_workflow_invokes_real_portfolio_agent(monkeypatch):
         {
             "messages": [
                 HumanMessage(
-                    content=(
-                        "Analyze this portfolio: "
-                        "AAPL,5000\nMSFT,3000\nBND,2000"
-                    )
+                    content=("Analyze this portfolio: AAPL,5000\nMSFT,3000\nBND,2000")
                 )
             ],
-            "query": (
-                "Analyze this portfolio: "
-                "AAPL,5000\nMSFT,3000\nBND,2000"
-            ),
+            "query": ("Analyze this portfolio: AAPL,5000\nMSFT,3000\nBND,2000"),
             "errors": [],
             "responses": [],
         }
@@ -465,7 +464,10 @@ def test_main_passes_query_to_built_graph(monkeypatch, tmp_path):
     assert response == "Completed response"
     graph.invoke.assert_called_once()
     assert graph.invoke.call_args.args[0]["query"] == "Explain inflation"
-    assert graph.invoke.call_args.kwargs["config"]["configurable"]["thread_id"] == "session-1"
+    assert (
+        graph.invoke.call_args.kwargs["config"]["configurable"]["thread_id"]
+        == "session-1"
+    )
 
 
 def test_main_returns_routed_agents_with_response(monkeypatch, tmp_path):

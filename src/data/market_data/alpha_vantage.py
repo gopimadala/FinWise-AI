@@ -37,7 +37,9 @@ class AlphaVantageProvider:
                     else:
                         payload = json.loads(response.read().decode("utf-8"))
                         if "Error Message" in payload:
-                            return {"error": "Alpha Vantage rejected the ticker symbol."}
+                            return {
+                                "error": "Alpha Vantage rejected the ticker symbol."
+                            }
                         if "Note" in payload or "Information" in payload:
                             return {
                                 "error": (
@@ -55,9 +57,7 @@ class AlphaVantageProvider:
         return {"error": last_error or "Alpha Vantage request failed."}
 
     def get_quote(self, ticker: str) -> dict:
-        payload = self._get(
-            {"function": "GLOBAL_QUOTE", "symbol": ticker}
-        )
+        payload = self._get({"function": "GLOBAL_QUOTE", "symbol": ticker})
         if "error" in payload:
             return payload
 
@@ -69,15 +69,11 @@ class AlphaVantageProvider:
         try:
             price = float(price_text)
             change = float(quote.get("09. change", 0.0))
-            change_percent = str(
-                quote.get("10. change percent", "0%")
-            ).strip()
+            change_percent = str(quote.get("10. change percent", "0%")).strip()
         except (TypeError, ValueError):
             return {"error": "Alpha Vantage returned invalid quote values."}
 
-        latest_trading_day = str(
-            quote.get("07. latest trading day", "")
-        ).strip()
+        latest_trading_day = str(quote.get("07. latest trading day", "")).strip()
         return {
             "ticker": ticker,
             "price": price,
