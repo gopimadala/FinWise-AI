@@ -17,12 +17,21 @@ repos:
       - id: check-json
       - id: detect-private-key
 
-  # Run unit tests
+  # Local automated checks
   - repo: local
     hooks:
+      # Run unit tests
       - id: pytest
         name: Run unit tests
         entry: python -m pytest -q
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      # Detect secrets
+      - id: gitleaks
+        name: Detect secrets with Gitleaks
+        entry: gitleaks protect --staged --redact
         language: system
         pass_filenames: false
         always_run: true

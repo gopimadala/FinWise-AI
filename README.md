@@ -99,6 +99,33 @@ Run the test suite:
 uv run pytest
 ```
 
+## Quality checks
+
+Before submitting a change, verify the environment and run the repository checks:
+
+```powershell
+uv sync --locked
+uv lock --check
+uv pip check
+uv run python -m compileall -q src tests
+uv run pytest -q
+uvx pre-commit run --all-files
+```
+
+The pre-commit configuration runs:
+
+- Ruff linting with automatic fixes.
+- Ruff formatting.
+- Trailing-whitespace and end-of-file checks.
+- YAML and JSON syntax checks.
+- Private-key detection.
+- The pytest unit and integration test suite.
+- Gitleaks secret detection for staged changes.
+
+Install Gitleaks separately if it is not already available on `PATH`; the Gitleaks
+pre-commit hook will exit with an error if the `gitleaks` command cannot be found.
+You can run the checks against staged changes with `uvx pre-commit run`.
+
 ## Verify OpenAI connectivity
 
 After setting `OPENAI_API_KEY`, verify the configured OpenAI connection:
