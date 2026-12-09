@@ -246,6 +246,32 @@ The interface contains:
   normalized quote and historical price chart with provider and timestamp context.
 - A goals tab for illustrative savings scenarios and monthly-contribution charts.
 
+### Using the application
+
+Open the Streamlit interface and start with a question in the **Chat** tab. The
+LangGraph orchestrator identifies one or more relevant specialist agents and combines
+their responses with an educational-use disclaimer. Use the dedicated **Portfolio**,
+**Market**, and **Goals** tabs for structured inputs and charts.
+
+Example prompts:
+
+| Agent(s) called | Sample prompt |
+|---|---|
+| Finance Q&A | "Explain compound interest and how it differs from simple interest." |
+| Portfolio Analysis | "Analyze this portfolio: AAPL,5000; MSFT,3000; BND,2000" |
+| Market Analysis | "Explain the recent market performance of AAPL." |
+| Goal Planning | "Plan a goal with TARGET=100000; YEARS=10; CURRENT=5000; RETURN=5" |
+| News Synthesizer | "Summarize the latest financial news for AAPL." |
+| Tax Education | "Explain how an IRA is generally taxed." |
+| Market Analysis and Tax Education | "Compare AAPL market performance and tax deductions." |
+| News Synthesizer and Market Analysis | "Summarize AAPL news and explain how the reported information relates to market performance." |
+| Portfolio Analysis and Tax Education | "Analyze this portfolio: AAPL,5000; MSFT,3000; BND,2000. Explain the tax considerations of rebalancing." |
+
+For portfolio prompts, use `TICKER,VALUE` lines or enter holdings in the Portfolio tab.
+For goal prompts, use `TARGET`, `YEARS`, `CURRENT`, and optional `RETURN` values.
+When a live data source or API credential is unavailable, FinWise AI reports the
+limitation instead of inventing results.
+
 ### Command-line interface
 
 ```powershell
@@ -312,10 +338,10 @@ Run the complete test suite:
 uv run pytest
 ```
 
-The current suite has 218 passing tests. It includes unit and integration coverage
-for routing, workflow state, financial calculations, RAG loading and retrieval,
-agent fallbacks, market providers, tax resources, configuration, the CLI entry point,
-multi-turn SQLite conversation checkpoints, and Streamlit helpers.
+The current suite includes unit, integration, and end-to-end demo coverage for routing,
+workflow state, financial calculations, RAG loading and retrieval, agent fallbacks,
+market providers, tax resources, configuration, the CLI entry point, multi-turn SQLite
+conversation checkpoints, and Streamlit helpers.
 
 Run the repository's quality checks:
 
