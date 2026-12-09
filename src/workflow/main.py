@@ -6,6 +6,7 @@ from langchain_core.messages import HumanMessage
 from langgraph.checkpoint.sqlite import SqliteSaver
 
 from src.core.config import settings
+from src.models.schemas import GoalInput, PortfolioInput
 from src.workflow.graph import build_graph
 
 
@@ -17,6 +18,9 @@ def create_session_id() -> str:
 def run_query_with_metadata(
     query: str,
     session_id: str | None = None,
+    *,
+    portfolio: PortfolioInput | dict[str, object] | None = None,
+    goal: GoalInput | dict[str, object] | None = None,
 ) -> dict:
     """Run a query and return the response with routed specialist agents."""
     thread_id = create_session_id() if session_id is None else session_id.strip()
@@ -26,27 +30,46 @@ def run_query_with_metadata(
     settings.checkpoint_db_path.parent.mkdir(parents=True, exist_ok=True)
     with SqliteSaver.from_conn_string(str(settings.checkpoint_db_path)) as checkpoint:
         graph = build_graph(checkpointer=checkpoint)
+        state = {
+            "query": query,
+            "messages": [HumanMessage(content=query)],
+            "responses": [],
+            "errors": [],
+        }
+        if portfolio is not None:
+            state["portfolio"] = portfolio
+        if goal is not None:
+            state["goal"] = goal
         result = graph.invoke(
-            {
-                "query": query,
-                "messages": [HumanMessage(content=query)],
-                "responses": [],
-                "errors": [],
-            },
+            state,
             config={"configurable": {"thread_id": thread_id}},
         )
     agents = []
     for route in result.get("routes", []):
         agents.append(route.value if hasattr(route, "value") else str(route))
-    return {
+    result_payload = {
         "response": result["final_response"],
         "agents": agents,
     }
+    if result.get("market") is not None:
+        result_payload["market"] = result["market"]
+    return result_payload
 
 
-def run_query(query: str, session_id: str | None = None) -> str:
+def run_query(
+    query: str,
+    session_id: str | None = None,
+    *,
+    portfolio: PortfolioInput | dict[str, object] | None = None,
+    goal: GoalInput | dict[str, object] | None = None,
+) -> str:
     """Run a query and return only the user-facing response."""
-    return run_query_with_metadata(query, session_id)["response"]
+    return run_query_with_metadata(
+        query,
+        session_id,
+        portfolio=portfolio,
+        goal=goal,
+    )["response"]
 
 
 def main() -> None:

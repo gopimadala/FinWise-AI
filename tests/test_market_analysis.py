@@ -41,6 +41,10 @@ def test_market_agent_generates_answer_with_provider_context():
     )
 
     assert "210.25" in update["responses"][0]
+    assert update["market"]["quote"]["price"] == 210.25
+    assert update["market"]["history"]["history"] == [
+        {"date": "2026-12-03", "close": 210.25}
+    ]
     messages = chat_model.invoke.call_args.args[0]
     assert isinstance(messages[0], SystemMessage)
     assert "Alpha Vantage" in messages[-1].content

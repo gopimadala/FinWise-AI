@@ -4,15 +4,28 @@ import logging
 
 import streamlit as st
 
+from src.models.schemas import GoalInput, PortfolioInput
 from src.workflow.main import run_query, run_query_with_metadata
-
 
 logger = logging.getLogger(__name__)
 
 
-def send_chat_query(query: str, session_id: str) -> str:
+def send_chat_query(
+    query: str,
+    session_id: str,
+    *,
+    portfolio: PortfolioInput | dict[str, object] | None = None,
+    goal: GoalInput | dict[str, object] | None = None,
+) -> str:
     """Invoke the LangGraph workflow for a chat request."""
-    return run_query(query, session_id)
+    if portfolio is None and goal is None:
+        return run_query(query, session_id)
+    return run_query(
+        query,
+        session_id,
+        portfolio=portfolio,
+        goal=goal,
+    )
 
 
 def send_chat_query_with_metadata(query: str, session_id: str) -> dict:
@@ -58,25 +71,27 @@ def render_chat() -> None:
     with st.chat_message("user"):
         st.markdown(prompt)
 
-    with st.chat_message("assistant"):
-        with st.spinner("FinWise AI is analyzing your request..."):
-            try:
-                result = send_chat_query_with_metadata(
-                    prompt,
-                    st.session_state.finwise_session_id,
-                )
-                response = result["response"]
-                agents = result["agents"]
-            except Exception:
-                logger.exception("Streamlit chat request failed.")
-                response = (
-                    "I could not complete that request because the FinWise workflow "
-                    "is currently unavailable. Please try again."
-                )
-                agents = []
-            st.markdown(response)
-            if agents:
-                st.caption("Agents called: " + format_agent_labels(agents))
+    with (
+        st.chat_message("assistant"),
+        st.spinner("FinWise AI is analyzing your request..."),
+    ):
+        try:
+            result = send_chat_query_with_metadata(
+                prompt,
+                st.session_state.finwise_session_id,
+            )
+            response = result["response"]
+            agents = result["agents"]
+        except Exception:
+            logger.exception("Streamlit chat request failed.")
+            response = (
+                "I could not complete that request because the FinWise workflow "
+                "is currently unavailable. Please try again."
+            )
+            agents = []
+        st.markdown(response)
+        if agents:
+            st.caption("Agents called: " + format_agent_labels(agents))
 
     st.session_state.chat_messages.append(
         {"role": "assistant", "content": response, "agents": agents}

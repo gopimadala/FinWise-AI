@@ -79,6 +79,13 @@ def market_analysis_agent(
                 "response_metadata": [
                     AgentResponseMetadata(route=RouteIntent.MARKET, unavailable=True)
                 ],
+                "market": {
+                    "ticker": ticker,
+                    "quote": {"error": "OpenAI API configuration is unavailable."},
+                    "history": {
+                        "error": "Market data is unavailable without provider processing."
+                    },
+                },
             }
 
     try:
@@ -160,6 +167,7 @@ def market_analysis_agent(
             "response_metadata": [
                 AgentResponseMetadata(route=RouteIntent.MARKET, unavailable=True)
             ],
+            "market": market_data,
         }
 
     answer = _extract_response_content(result)
@@ -175,6 +183,7 @@ def market_analysis_agent(
             "response_metadata": [
                 AgentResponseMetadata(route=RouteIntent.MARKET, unavailable=True)
             ],
+            "market": market_data,
         }
 
     source_references: list[str] = []
@@ -203,4 +212,5 @@ def market_analysis_agent(
                 source_references=source_references if not unavailable else [],
             )
         ],
+        "market": market_data,
     }

@@ -2,13 +2,45 @@ from unittest.mock import Mock
 
 import pytest
 
+from src.models.schemas import PortfolioInput
 from src.web_app.charts import market_history_chart, portfolio_allocation_chart
 from src.web_app.components.chat import (
     format_agent_labels,
     send_chat_query,
 )
-from src.web_app.components.market_dashboard import normalize_ticker
-from src.web_app.components.portfolio_dashboard import parse_holdings
+from src.web_app.components.market_dashboard import (
+    extract_valid_history,
+    normalize_ticker,
+)
+from src.web_app.components.portfolio_dashboard import (
+    parse_holdings,
+    parse_portfolio_input,
+)
+
+
+def test_send_chat_query_passes_structured_portfolio(monkeypatch):
+    run_query = Mock(return_value="Portfolio analysis")
+    monkeypatch.setattr(
+        "src.web_app.components.chat.run_query",
+        run_query,
+    )
+    portfolio = PortfolioInput.model_validate(
+        {"holdings": [{"ticker": "AAPL", "value": 100}]}
+    )
+
+    response = send_chat_query(
+        "Analyze this portfolio",
+        "session-123",
+        portfolio=portfolio,
+    )
+
+    assert response == "Portfolio analysis"
+    run_query.assert_called_once_with(
+        "Analyze this portfolio",
+        "session-123",
+        portfolio=portfolio,
+        goal=None,
+    )
 
 
 def test_send_chat_query_passes_session_id(monkeypatch):
@@ -57,6 +89,16 @@ def test_parse_holdings_combines_duplicate_tickers():
     assert holdings == [("AAPL", 1.0)]
 
 
+def test_parse_portfolio_input_returns_pydantic_schema():
+    portfolio = parse_portfolio_input("AAPL,5000\nMSFT,3000\nAAPL,1000")
+
+    assert isinstance(portfolio, PortfolioInput)
+    assert {holding.ticker: holding.value for holding in portfolio.holdings} == {
+        "AAPL": 6000.0,
+        "MSFT": 3000.0,
+    }
+
+
 def test_parse_holdings_trims_ticker_whitespace():
     holdings = parse_holdings("  brk.b  ,100\nMSFT,300")
 
@@ -65,6 +107,22 @@ def test_parse_holdings_trims_ticker_whitespace():
 
 def test_normalize_ticker():
     assert normalize_ticker("  brk.b $ ") == "BRK.B"
+
+
+def test_extract_valid_history_filters_malformed_rows():
+    history = {
+        "history": [
+            {"date": "2026-12-01", "close": 100.0},
+            {"date": "", "close": 101.0},
+            {"date": "2026-12-02", "close": "not-a-price"},
+            {"date": "2026-12-03", "close": float("inf")},
+            "malformed",
+        ]
+    }
+
+    assert extract_valid_history(history) == [
+        ("2026-12-01", 100.0),
+    ]
 
 
 def test_portfolio_chart_contains_normalized_values():

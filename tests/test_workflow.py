@@ -626,6 +626,35 @@ def test_main_returns_routed_agents_with_response(monkeypatch, tmp_path):
     }
 
 
+def test_main_returns_market_snapshot_with_metadata(monkeypatch, tmp_path):
+    market_snapshot = {
+        "ticker": "AAPL",
+        "quote": {"ticker": "AAPL", "price": 210.25},
+        "history": {
+            "history": [{"date": "2026-12-03", "close": 210.25}],
+        },
+    }
+    graph = Mock()
+    graph.invoke.return_value = {
+        "final_response": "AAPL market guidance",
+        "routes": [RouteIntent.MARKET],
+        "market": market_snapshot,
+    }
+    monkeypatch.setattr("src.workflow.main.build_graph", Mock(return_value=graph))
+    monkeypatch.setattr(
+        "src.workflow.main.settings",
+        SimpleNamespace(checkpoint_db_path=tmp_path / "test-checkpoints.sqlite3"),
+    )
+
+    result = run_query_with_metadata("Explain AAPL performance", "session-market")
+
+    assert result == {
+        "response": "AAPL market guidance",
+        "agents": ["market"],
+        "market": market_snapshot,
+    }
+
+
 def test_main_keeps_distinct_sessions_in_separate_threads(monkeypatch, tmp_path):
     graph = Mock()
     graph.invoke.return_value = {"final_response": "Completed response"}

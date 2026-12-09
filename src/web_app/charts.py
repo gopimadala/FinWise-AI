@@ -40,11 +40,13 @@ def market_history_chart(
     ticker: str,
 ) -> go.Figure:
     """Create a simple market-price line chart."""
+    date_values = list(dates)
+    price_values = list(prices)
     figure = go.Figure(
         data=[
             go.Scatter(
-                x=list(dates),
-                y=list(prices),
+                x=date_values,
+                y=price_values,
                 mode="lines",
                 name=ticker.upper(),
             )

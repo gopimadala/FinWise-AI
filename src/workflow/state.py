@@ -41,3 +41,4 @@ class FinWiseState(TypedDict, total=False):
     errors: list[str]
     portfolio: PortfolioInput | dict[str, object]
     goal: GoalInput | dict[str, object]
+    market: dict[str, object]
