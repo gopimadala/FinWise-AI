@@ -14,6 +14,8 @@ def test_settings_defaults_to_supported_model(monkeypatch, tmp_path):
     assert settings.openai_api_key == ""
     assert settings.openai_model == "gpt-4o-mini"
     assert settings.openai_temperature == 0.2
+    assert settings.news_cache_ttl_seconds == 900
+    assert settings.news_request_retries == 2
 
 
 def test_settings_reads_environment(monkeypatch):
@@ -36,6 +38,25 @@ def test_settings_rejects_invalid_temperature(monkeypatch, temperature):
     monkeypatch.setenv("OPENAI_TEMPERATURE", temperature)
 
     with pytest.raises(ValueError, match="OPENAI_TEMPERATURE"):
+        Settings.from_env()
+
+
+@pytest.mark.parametrize(
+    ("environment_variable", "invalid_value"),
+    [
+        ("NEWS_CACHE_TTL_SECONDS", "0"),
+        ("NEWS_REQUEST_RETRIES", "-1"),
+        ("NEWS_CACHE_TTL_SECONDS", "invalid"),
+    ],
+)
+def test_settings_rejects_invalid_news_configuration(
+    monkeypatch,
+    environment_variable,
+    invalid_value,
+):
+    monkeypatch.setenv(environment_variable, invalid_value)
+
+    with pytest.raises(ValueError):
         Settings.from_env()
 
 

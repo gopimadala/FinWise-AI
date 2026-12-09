@@ -15,6 +15,7 @@ provide personalized financial, investment, tax, or legal advice.
 - Processed and validated portfolio holdings with allocation, concentration, HHI,
   effective-holding-count, and diversification observations.
 - Alpha Vantage market quotes and historical data with yfinance fallback.
+- Sourced Alpha Vantage financial news with yfinance ticker-news fallback.
 - Allowlisted IRS resource retrieval for general United States federal tax education.
 - Deterministic fallbacks when OpenAI credentials or provider responses are unavailable.
 - SQLite checkpointing for conversation state in the CLI and Streamlit application.
@@ -37,7 +38,8 @@ provide personalized financial, investment, tax, or legal advice.
 | LangSmith observability configuration
 
 The Goal Planning route is implemented with deterministic compound-growth and
-monthly-savings calculations. The News Synthesizer route remains a placeholder.
+monthly-savings calculations. The News Synthesizer route retrieves sourced,
+timestamped articles and summarizes only the supplied article data.
 The RAG modules under `src/rag/` are scaffolding and are not connected to agent
 responses.
 
@@ -74,7 +76,7 @@ flowchart TD
     D --> P[Portfolio analysis]
     D --> M[Market analysis]
     D --> G[Goal planning]
-    D --> N[News placeholder]
+    D --> N[Financial news]
     D --> T[Tax education]
     P --> CP[Portfolio calculations]
     M --> MD[Alpha Vantage / yfinance]
@@ -145,8 +147,13 @@ personalized investment recommendations.
 
 ### News Synthesizer Agent
 
-This route remains a placeholder and must not be interpreted as live financial-news
-retrieval.
+Retrieves ticker or topic news through Alpha Vantage, with yfinance as a ticker-news
+fallback. Responses include article titles, publishers, publication timestamps, and
+HTTPS source URLs. If provider data is missing or unavailable, the agent explicitly
+reports that limitation instead of inventing headlines or dates.
+
+Summaries distinguish reported article facts from cautious observations about potential
+market relevance. They do not provide personalized trading recommendations.
 
 ## Conversation State
 
@@ -184,6 +191,9 @@ FINWISE_CHECKPOINT_DB=
 ALPHA_VANTAGE_API_KEY=
 MARKET_CACHE_TTL_SECONDS=1800
 MARKET_REQUEST_RETRIES=2
+
+NEWS_CACHE_TTL_SECONDS=900
+NEWS_REQUEST_RETRIES=2
 
 LANGCHAIN_TRACING_V2=
 LANGCHAIN_API_KEY=
@@ -298,6 +308,7 @@ available on `PATH` for its hook to run successfully.
 - Portfolio analysis uses Pydantic validation and deterministic calculations.
 - Market data is normalized across providers and never presented as guaranteed real time.
 - Alpha Vantage is the primary market provider, with yfinance fallback.
+- Financial news is normalized across providers and remains sourced and timestamped.
 - IRS resources are restricted by URL allowlist and retrieved over HTTPS.
 - API keys remain environment-based and are never committed to source control.
 - SQLite checkpoints provide conversation continuity without a separate database service.
@@ -308,7 +319,6 @@ For the broader plan and implementation tracker, see [PROJECT_PLAN.md](PROJECT_P
 
 ## Known Limitations
 
-- The News Synthesizer is a placeholder.
 - ChromaDB, document ingestion, embeddings, retrieval, and source-grounded RAG for
   Finance Q&A are not implemented.
 - Portfolio inputs do not infer sectors, asset classes, geographies, or currency exposure.

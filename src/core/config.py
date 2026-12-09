@@ -1,6 +1,6 @@
-from dataclasses import dataclass
 import math
 import os
+from dataclasses import dataclass
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -15,6 +15,8 @@ class Settings:
     alpha_vantage_api_key: str = ""
     market_cache_ttl_seconds: int = 1800
     market_request_retries: int = 2
+    news_cache_ttl_seconds: int = 900
+    news_request_retries: int = 2
 
     def __post_init__(self) -> None:
         api_key = self.openai_api_key.strip()
@@ -45,9 +47,13 @@ class Settings:
             raise ValueError("MARKET_CACHE_TTL_SECONDS must be at least 1.")
         if self.market_request_retries < 0:
             raise ValueError("MARKET_REQUEST_RETRIES must be at least 0.")
+        if self.news_cache_ttl_seconds < 1:
+            raise ValueError("NEWS_CACHE_TTL_SECONDS must be at least 1.")
+        if self.news_request_retries < 0:
+            raise ValueError("NEWS_REQUEST_RETRIES must be at least 0.")
 
     @classmethod
-    def from_env(cls) -> "Settings":
+    def from_env(cls) -> Settings:
         load_dotenv()
         api_key = os.getenv("OPENAI_API_KEY", "").strip()
         model = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip()
@@ -76,9 +82,13 @@ class Settings:
             market_request_retries = int(
                 os.getenv("MARKET_REQUEST_RETRIES", "2").strip()
             )
+            news_cache_ttl_seconds = int(
+                os.getenv("NEWS_CACHE_TTL_SECONDS", "900").strip()
+            )
+            news_request_retries = int(os.getenv("NEWS_REQUEST_RETRIES", "2").strip())
         except ValueError as exc:
             raise ValueError(
-                "MARKET_CACHE_TTL_SECONDS and MARKET_REQUEST_RETRIES must be integers."
+                "Market and news cache/retry environment variables must be integers."
             ) from exc
 
         return cls(
@@ -89,6 +99,8 @@ class Settings:
             alpha_vantage_api_key=alpha_vantage_api_key,
             market_cache_ttl_seconds=market_cache_ttl_seconds,
             market_request_retries=market_request_retries,
+            news_cache_ttl_seconds=news_cache_ttl_seconds,
+            news_request_retries=news_request_retries,
         )
 
 
