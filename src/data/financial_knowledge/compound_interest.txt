@@ -1,0 +1,11 @@
+Title: Compound Interest
+
+Compound interest means that interest is added to an account balance and later earns
+interest of its own. The balance grows according to the interest rate, compounding
+frequency, starting principal, and time horizon. More frequent compounding can increase
+growth, but the difference depends on the stated rate and assumptions.
+
+Illustrative calculations should state whether contributions, fees, taxes, and inflation
+are included. Future balances are projections, not guaranteed outcomes.
+
+Source: https://www.investor.gov/financial-tools-calculators/calculators/compound-interest-calculator

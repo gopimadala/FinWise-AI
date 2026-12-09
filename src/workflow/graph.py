@@ -15,6 +15,7 @@ from src.agents.portfolio_analysis.agent import portfolio_analysis_agent
 from src.agents.synthesizer import synthesizer_node
 from src.agents.tax_education.agent import tax_education_agent
 from src.models.schemas import RouteIntent
+from src.rag.retriever import RAGRetriever
 from src.workflow.state import FinWiseState
 
 AGENT_LABELS = {
@@ -47,6 +48,7 @@ def _placeholder_agent(route: RouteIntent) -> Callable[[FinWiseState], dict]:
 def build_graph(
     chat_model: BaseChatModel | None = None,
     checkpointer: BaseCheckpointSaver | None = None,
+    rag_retriever: RAGRetriever | None = None,
 ):
     graph = StateGraph(FinWiseState)
     graph.add_node(
@@ -57,7 +59,11 @@ def build_graph(
         if route == RouteIntent.FINANCE_QA:
             graph.add_node(
                 node_name,
-                lambda state: finance_qa_agent(state, chat_model),
+                lambda state: finance_qa_agent(
+                    state,
+                    chat_model,
+                    rag_retriever,
+                ),
             )
         elif route == RouteIntent.TAX:
             graph.add_node(

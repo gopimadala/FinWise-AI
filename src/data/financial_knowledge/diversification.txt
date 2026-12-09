@@ -1,0 +1,11 @@
+Title: Diversification
+
+Diversification is spreading investments across different assets or exposures so that
+one holding or one type of risk has less influence on the overall portfolio. It does not
+prevent losses, and a diversified portfolio can still lose value in a broad market decline.
+
+Useful diversification analysis considers the amount invested in each holding and whether
+important concentration risks remain. Higher diversification generally means lower
+dependence on an individual holding, although correlated assets can behave similarly.
+
+Source: https://www.investor.gov/introduction-investing/investing-basics/what-diversification

@@ -9,6 +9,8 @@ __pycache__/
 .DS_Store
 dist/
 build/
+src/data/vector_store/*
+!src/data/vector_store/.gitkeep
 AGENTS.md
 PROJECT_PLAN.md
 PROJECT_TRACKER.md

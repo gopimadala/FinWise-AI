@@ -3,7 +3,8 @@
 FinWise AI is a Python-based, multi-agent personal finance education assistant.
 It combines LangGraph workflow orchestration, OpenAI LLMs, deterministic financial
 calculations, allowlisted IRS resource retrieval, external market-data providers,
-SQLite conversation checkpoints, and a Streamlit interface.
+trusted local-document retrieval through ChromaDB, SQLite conversation checkpoints,
+and a Streamlit interface.
 
 The project is an educational prototype. It does not execute trades and does not
 provide personalized financial, investment, tax, or legal advice.
@@ -12,6 +13,7 @@ provide personalized financial, investment, tax, or legal advice.
 
 - LangGraph intent classification and routing to one or more specialist agents.
 - An interactive Streamlit chat experience with a persistent session ID.
+- Trusted local Markdown/text document retrieval through ChromaDB and OpenAI embeddings.
 - Processed and validated portfolio holdings with allocation, concentration, HHI,
   effective-holding-count, and diversification observations.
 - Alpha Vantage market quotes and historical data with yfinance fallback.
@@ -40,8 +42,9 @@ provide personalized financial, investment, tax, or legal advice.
 The Goal Planning route is implemented with deterministic compound-growth and
 monthly-savings calculations. The News Synthesizer route retrieves sourced,
 timestamped articles and summarizes only the supplied article data.
-The RAG modules under `src/rag/` are scaffolding and are not connected to agent
-responses.
+The Finance Q&A route retrieves trusted local documents from ChromaDB before
+generating an answer and includes source metadata in the prompt. Retrieval failures
+fall back safely and do not invent citations.
 
 ## Technology Stack
 
@@ -50,6 +53,7 @@ responses.
 | Language | Python 3.14 |
 | Agent orchestration | LangGraph |
 | LLM integration | LangChain and OpenAI |
+| Retrieval | ChromaDB and OpenAI embeddings |
 | Web interface | Streamlit |
 | Charts | Plotly |
 | Market data | Alpha Vantage and yfinance |
@@ -78,6 +82,10 @@ flowchart TD
     D --> G[Goal planning]
     D --> N[Financial news]
     D --> T[Tax education]
+    F --> RAG[Trusted document loader and chunker]
+    RAG --> VS[Persistent Chroma collection]
+    VS --> RET[Top-k document retrieval]
+    RET --> F
     P --> CP[Portfolio calculations]
     M --> MD[Alpha Vantage / yfinance]
     T --> IRS[Allowlisted IRS resources]
@@ -103,7 +111,8 @@ node and checkpoint flow.
 
 Explains general financial concepts and terminology through an OpenAI chat model.
 It has a safety-oriented system prompt that forbids personalized advice and
-unsupported guarantees. RAG document retrieval is not yet connected.
+unsupported guarantees. For Finance Q&A queries, it retrieves relevant chunks from
+the persistent Chroma knowledge base and asks the model to cite their titles and paths.
 
 ### Portfolio Analysis Agent
 
@@ -195,6 +204,14 @@ MARKET_REQUEST_RETRIES=2
 NEWS_CACHE_TTL_SECONDS=900
 NEWS_REQUEST_RETRIES=2
 
+RAG_DOCUMENTS_PATH=
+RAG_VECTOR_STORE_PATH=
+RAG_COLLECTION_NAME=finwise-financial-knowledge
+RAG_CHUNK_SIZE=800
+RAG_CHUNK_OVERLAP=150
+RAG_TOP_K=4
+RAG_EMBEDDING_MODEL=text-embedding-3-small
+
 LANGCHAIN_TRACING_V2=
 LANGCHAIN_API_KEY=
 LANGCHAIN_PROJECT=FinWise-AI
@@ -204,6 +221,12 @@ OpenAI configuration enables structured routing, agent explanations, and synthes
 Without `OPENAI_API_KEY`, deterministic routing and portfolio calculations remain
 available. Finance Q&A, Market Analysis, and Tax Education report configuration or
 provider availability instead of fabricating an answer.
+
+RAG settings control the local document directory, persistent vector-store directory,
+collection name, chunk size and overlap, embedding model, and top-k retrieval count.
+The repository contains an initial trusted text corpus; generated Chroma data is
+created locally and is not committed. Re-ingestion adds or updates chunks and removes
+stale chunks for documents that changed or were deleted.
 
 ## Running the Application
 
@@ -262,7 +285,10 @@ src/
 │   └── synthesizer.py
 ├── core/
 ├── data/
-│   └── market_data/
+│   ├── financial_knowledge/
+│   ├── market_data/
+│   ├── news_data/
+│   └── vector_store/
 ├── models/
 ├── rag/
 ├── utils/
@@ -282,9 +308,10 @@ Run the complete test suite:
 uv run pytest
 ```
 
-The current suite has 123 passing tests. It includes unit and integration coverage
-for routing, workflow state, financial calculations, agent fallbacks, market providers,
-tax resources, configuration, the CLI entry point, and Streamlit helpers.
+The current suite has 190 passing tests. It includes unit and integration coverage
+for routing, workflow state, financial calculations, RAG loading and retrieval,
+agent fallbacks, market providers, tax resources, configuration, the CLI entry point,
+and Streamlit helpers.
 
 Run the repository's quality checks:
 
@@ -319,8 +346,8 @@ For the broader plan and implementation tracker, see [PROJECT_PLAN.md](PROJECT_P
 
 ## Known Limitations
 
-- ChromaDB, document ingestion, embeddings, retrieval, and source-grounded RAG for
-  Finance Q&A are not implemented.
+- OpenAI embeddings and live RAG retrieval require `OPENAI_API_KEY`; no live embedding
+  provider or retrieved citations are fabricated when the knowledge base is unavailable.
 - Portfolio inputs do not infer sectors, asset classes, geographies, or currency exposure.
 - yfinance availability depends on the host environment and provider dependencies.
 - Alpha Vantage and yfinance data can be delayed or unavailable.

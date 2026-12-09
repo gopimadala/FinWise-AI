@@ -6,6 +6,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from src.agents.finance_qa.agent import finance_qa_agent
 from src.core.llm import LLMConfigurationError
+from src.rag.retriever import RetrievalResult
 from src.workflow.graph import build_graph
 
 
@@ -72,6 +73,55 @@ def test_finance_qa_agent_handles_empty_model_response(content):
     update = finance_qa_agent({"query": "What is diversification?"}, chat_model)
 
     assert "did not produce a response" in update["responses"][0].lower()
+
+
+def test_finance_qa_agent_adds_retrieved_source_context():
+    chat_model = Mock()
+    chat_model.invoke.return_value = SimpleNamespace(
+        content="Diversification spreads investments across exposures."
+    )
+    retriever = Mock()
+    retriever.retrieve.return_value = [
+        RetrievalResult(
+            text="Diversification spreads investments across assets.",
+            title="Diversification",
+            source="diversification.txt",
+            chunk_id="chunk-1",
+            score=0.25,
+        )
+    ]
+
+    update = finance_qa_agent(
+        {"query": "What is diversification?", "messages": []},
+        chat_model,
+        retriever,
+    )
+
+    assert "Diversification" in update["responses"][0]
+    messages = chat_model.invoke.call_args.args[0]
+    prompt_text = "\n".join(str(message.content) for message in messages)
+    assert "Trusted financial knowledge retrieved" in prompt_text
+    assert "diversification.txt" in prompt_text
+
+
+def test_finance_qa_agent_continues_when_retrieval_fails():
+    chat_model = Mock()
+    chat_model.invoke.return_value = SimpleNamespace(
+        content="General diversification guidance."
+    )
+    retriever = Mock()
+    retriever.retrieve.side_effect = RuntimeError("Chroma unavailable")
+
+    update = finance_qa_agent(
+        {"query": "What is diversification?", "messages": []},
+        chat_model,
+        retriever,
+    )
+
+    assert "General diversification guidance." in update["responses"]
+    messages = chat_model.invoke.call_args.args[0]
+    prompt_text = "\n".join(str(message.content) for message in messages)
+    assert "Trusted financial knowledge retrieved" not in prompt_text
 
 
 def test_finance_qa_workflow_invokes_real_agent(monkeypatch):
