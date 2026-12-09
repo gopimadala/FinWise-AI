@@ -3,7 +3,11 @@ from unittest.mock import Mock
 import pytest
 
 from src.models.schemas import PortfolioInput
-from src.web_app.charts import market_history_chart, portfolio_allocation_chart
+from src.web_app.charts import (
+    goal_projection_chart,
+    market_history_chart,
+    portfolio_allocation_chart,
+)
 from src.web_app.components.chat import (
     format_agent_labels,
     send_chat_query,
@@ -141,3 +145,10 @@ def test_market_history_chart_contains_series():
 
     assert figure.data[0].name == "AAPL"
     assert list(figure.data[0].y) == [100.0, 102.5]
+
+
+def test_goal_projection_chart_contains_projection():
+    figure = goal_projection_chart([1.0, 2.0], [110.0, 121.0])
+
+    assert list(figure.data[0].x) == [1.0, 2.0]
+    assert list(figure.data[0].y) == [110.0, 121.0]

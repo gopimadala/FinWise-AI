@@ -240,11 +240,11 @@ uv run streamlit run src/web_app/streamlit_app.py
 The interface contains:
 
 - A conversational chat tab.
-- A portfolio holdings tab with a Plotly allocation chart.
 - A portfolio tab that shows allocation, largest-holding, top-three concentration,
   effective-holding metrics, and structured Pydantic workflow state.
 - A market ticker tab that routes to the market workflow and displays the latest
   normalized quote and historical price chart with provider and timestamp context.
+- A goals tab for illustrative savings scenarios and monthly-contribution charts.
 
 ### Command-line interface
 

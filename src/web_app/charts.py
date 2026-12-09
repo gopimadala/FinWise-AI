@@ -59,3 +59,27 @@ def market_history_chart(
         margin={"t": 50, "r": 20, "b": 20, "l": 20},
     )
     return figure
+
+
+def goal_projection_chart(
+    years: Iterable[float],
+    projected_values: Iterable[float],
+) -> go.Figure:
+    """Create a simple illustrative goal projection chart."""
+    figure = go.Figure(
+        data=[
+            go.Scatter(
+                x=list(years),
+                y=list(projected_values),
+                mode="lines+markers",
+                line={"color": "#20a66a", "width": 3},
+            )
+        ]
+    )
+    figure.update_layout(
+        title="Illustrative goal growth",
+        xaxis_title="Year",
+        yaxis_title="Projected value",
+        margin={"t": 50, "r": 20, "b": 20, "l": 20},
+    )
+    return figure
