@@ -130,6 +130,7 @@ def orchestrator_node(
         "intent": routes[0],
         "routes": routes,
         "errors": errors,
+        "response_metadata": [],
     }
 
 

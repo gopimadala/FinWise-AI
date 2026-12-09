@@ -12,6 +12,7 @@ from src.agents.news_synthesizer.tools import (
 from src.core.llm import LLMConfigurationError, get_chat_model
 from src.core.prompts import NEWS_SYNTHESIZER_SYSTEM_PROMPT
 from src.data.news_data.news_data_service import NewsDataService
+from src.models.schemas import AgentResponseMetadata, RouteIntent
 from src.workflow.state import FinWiseState
 
 logger = logging.getLogger(__name__)
@@ -123,7 +124,10 @@ def news_synthesizer_agent(
         return {
             "responses": [
                 "Please provide a financial topic or ticker for a news summary."
-            ]
+            ],
+            "response_metadata": [
+                AgentResponseMetadata(route=RouteIntent.NEWS, unavailable=True)
+            ],
         }
 
     try:
@@ -139,7 +143,10 @@ def news_synthesizer_agent(
                     "Financial news is currently unavailable: "
                     f"{news['error']} No article facts or sources were invented."
                 )
-            ]
+            ],
+            "response_metadata": [
+                AgentResponseMetadata(route=RouteIntent.NEWS, unavailable=True)
+            ],
         }
 
     news_context, citations, source_context = _format_news_context(news)
@@ -152,7 +159,10 @@ def news_synthesizer_agent(
                     "titles, HTTPS URLs, or source data were available. "
                     "No article facts or sources were invented."
                 )
-            ]
+            ],
+            "response_metadata": [
+                AgentResponseMetadata(route=RouteIntent.NEWS, unavailable=True)
+            ],
         }
 
     if chat_model is None:
@@ -167,7 +177,13 @@ def news_synthesizer_agent(
                         citations,
                         source_context,
                     )
-                ]
+                ],
+                "response_metadata": [
+                    AgentResponseMetadata(
+                        route=RouteIntent.NEWS,
+                        source_references=citations,
+                    )
+                ],
             }
 
     conversation_messages = list(state.get("messages", []))
@@ -200,7 +216,13 @@ def news_synthesizer_agent(
                     citations,
                     source_context,
                 )
-            ]
+            ],
+            "response_metadata": [
+                AgentResponseMetadata(
+                    route=RouteIntent.NEWS,
+                    source_references=citations,
+                )
+            ],
         }
 
     answer = _extract_response_content(result)
@@ -213,9 +235,23 @@ def news_synthesizer_agent(
                     citations,
                     source_context,
                 )
-            ]
+            ],
+            "response_metadata": [
+                AgentResponseMetadata(
+                    route=RouteIntent.NEWS,
+                    source_references=citations,
+                )
+            ],
         }
 
     if citations:
         answer = f"{answer}\n\nSources:\n" + "\n".join(citations)
-    return {"responses": [answer]}
+    return {
+        "responses": [answer],
+        "response_metadata": [
+            AgentResponseMetadata(
+                route=RouteIntent.NEWS,
+                source_references=citations,
+            )
+        ],
+    }

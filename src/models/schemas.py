@@ -25,6 +25,12 @@ class RoutingDecision(BaseModel):
     reason: str = ""
 
 
+class AgentResponseMetadata(BaseModel):
+    route: RouteIntent
+    unavailable: bool = False
+    source_references: list[str] = Field(default_factory=list)
+
+
 class PortfolioHolding(BaseModel):
     ticker: str = Field(min_length=1, max_length=20)
     value: float

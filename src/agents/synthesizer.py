@@ -4,6 +4,7 @@ import logging
 
 from langchain_core.language_models import BaseChatModel
 
+from src.agents.response_validation import validate_response, with_disclaimer
 from src.core.llm import LLMConfigurationError, get_chat_model
 from src.workflow.state import FinWiseState
 
@@ -17,7 +18,7 @@ def synthesizer_node(
     errors = state.get("errors", [])
     if errors:
         return {
-            "final_response": (
+            "final_response": with_disclaimer(
                 "I cannot safely route this request yet. Please clarify whether it concerns "
                 "finance education, portfolio analysis, market analysis, goal planning, "
                 "financial news, or tax education."
@@ -26,17 +27,36 @@ def synthesizer_node(
 
     responses = state.get("responses", [])
     if not responses:
-        return {"final_response": "No agent response was produced."}
+        result = validate_response(
+            "",
+            routes=state.get("routes", []),
+            response_metadata=state.get("response_metadata", []),
+        )
+        return {"final_response": result.corrected_response}
 
     fallback_response = "\n".join(responses)
+    routes = state.get("routes", [])
+    response_metadata = state.get("response_metadata", [])
     if len(responses) == 1:
-        return {"final_response": fallback_response}
+        result = validate_response(
+            fallback_response,
+            routes=routes,
+            fallback_response=fallback_response,
+            response_metadata=response_metadata,
+        )
+        return {"final_response": result.corrected_response}
 
     if chat_model is None:
         try:
             chat_model = get_chat_model()
         except LLMConfigurationError:
-            return {"final_response": fallback_response}
+            result = validate_response(
+                fallback_response,
+                routes=routes,
+                fallback_response=fallback_response,
+                response_metadata=response_metadata,
+            )
+            return {"final_response": result.corrected_response}
 
     synthesis_prompt = (
         "Synthesize these specialist agent responses into one concise, clear response for "
@@ -47,7 +67,13 @@ def synthesizer_node(
         result = chat_model.invoke(synthesis_prompt)
     except Exception:
         logger.exception("Could not synthesize specialist responses.")
-        return {"final_response": fallback_response}
+        result = validate_response(
+            fallback_response,
+            routes=routes,
+            fallback_response=fallback_response,
+            response_metadata=response_metadata,
+        )
+        return {"final_response": result.corrected_response}
 
     content = getattr(result, "content", result)
     if isinstance(content, list):
@@ -59,5 +85,18 @@ def synthesizer_node(
         logger.warning(
             "Synthesis model returned an empty response; using agent results."
         )
-        return {"final_response": fallback_response}
-    return {"final_response": str(content).strip()}
+        result = validate_response(
+            fallback_response,
+            routes=routes,
+            fallback_response=fallback_response,
+            response_metadata=response_metadata,
+        )
+        return {"final_response": result.corrected_response}
+
+    result = validate_response(
+        str(content).strip(),
+        routes=routes,
+        fallback_response=fallback_response,
+        response_metadata=response_metadata,
+    )
+    return {"final_response": result.corrected_response}

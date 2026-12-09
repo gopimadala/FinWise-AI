@@ -20,24 +20,25 @@ provide personalized financial, investment, tax, or legal advice.
 - Sourced Alpha Vantage financial news with yfinance ticker-news fallback.
 - Allowlisted IRS resource retrieval for general United States federal tax education.
 - Deterministic fallbacks when OpenAI credentials or provider responses are unavailable.
+- Deterministic supervisor validation for unsafe recommendations, unavailable data,
+  structured source attribution, and educational-use disclaimers.
 - SQLite checkpointing for conversation state in the CLI and Streamlit application.
 - Pytest coverage for configuration, routing, agents, providers, UI helpers, and workflow state.
 
 ## Implementation
 
-| Capability
+| Capability | Implementation |
 |---|---|
-| LangGraph orchestration and multi-route dispatch
-| Finance Q&A Agent
-| Portfolio Analysis Agent
-| Market Analysis Agent
-| Tax Education Agent
-| Goal Planning Agent
-| News Synthesizer Agent
-| ChromaDB/OpenAI embeddings RAG pipeline
-| Financial news retrieval
-| Goal-planning calculators
-| LangSmith observability configuration
+| LangGraph orchestration | Multi-route dispatch |
+| Finance Q&A Agent | RAG-powered education |
+| Portfolio Analysis Agent | Deterministic allocation and concentration metrics |
+| Market Analysis Agent | Sourced quote and historical-data explanation |
+| Tax Education Agent | Allowlisted IRS resource education |
+| Goal Planning Agent | Deterministic savings and growth scenarios |
+| News Synthesizer Agent | Sourced, timestamped news summaries |
+| ChromaDB/OpenAI embeddings | RAG pipeline |
+| Goal-planning calculators | Compound growth and monthly-savings calculations |
+| LangSmith observability | Optional environment configuration |
 
 The Goal Planning route is implemented with deterministic compound-growth and
 monthly-savings calculations. The News Synthesizer route retrieves sourced,
@@ -332,6 +333,9 @@ available on `PATH` for its hook to run successfully.
 - LangGraph owns routing and state; the Streamlit and CLI interfaces invoke the same
   workflow entry point.
 - Agent implementations are separated from orchestration and user-interface code.
+- User-facing responses pass a deterministic safety validator before synthesis returns
+  them. Specialist source references are carried through typed workflow metadata,
+  allowing fallbacks for unsafe advice, unavailable data, and missing required sources.
 - Portfolio analysis uses Pydantic validation and deterministic calculations.
 - Market data is normalized across providers and never presented as guaranteed real time.
 - Alpha Vantage is the primary market provider, with yfinance fallback.
@@ -339,10 +343,6 @@ available on `PATH` for its hook to run successfully.
 - IRS resources are restricted by URL allowlist and retrieved over HTTPS.
 - API keys remain environment-based and are never committed to source control.
 - SQLite checkpoints provide conversation continuity without a separate database service.
-
-For the broader plan and implementation tracker, see [PROJECT_PLAN.md](PROJECT_PLAN.md),
-[PROJECT_TRACKER.md](PROJECT_TRACKER.md), and
-[TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md).
 
 ## Known Limitations
 

@@ -8,8 +8,8 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from src.agents.tax_education.tools import get_irs_resources
 from src.core.llm import LLMConfigurationError, get_chat_model
 from src.core.prompts import TAX_EDUCATION_SYSTEM_PROMPT
+from src.models.schemas import AgentResponseMetadata, RouteIntent
 from src.workflow.state import FinWiseState
-
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +58,10 @@ def tax_education_agent(
         return {
             "responses": [
                 "Please provide a tax concept or question you would like explained."
-            ]
+            ],
+            "response_metadata": [
+                AgentResponseMetadata(route=RouteIntent.TAX, unavailable=True)
+            ],
         }
 
     if chat_model is None:
@@ -68,9 +71,15 @@ def tax_education_agent(
             logger.warning("Tax Education LLM configuration unavailable: %s", exc)
             return {
                 "responses": [
-                    "The Tax Education agent is unavailable because an OpenAI API "
-                    "configuration is not set. Please configure OPENAI_API_KEY and try again."
-                ]
+                    (
+                        "The Tax Education agent is unavailable because an OpenAI API "
+                        "configuration is not set. "
+                        "Please configure OPENAI_API_KEY and try again."
+                    )
+                ],
+                "response_metadata": [
+                    AgentResponseMetadata(route=RouteIntent.TAX, unavailable=True)
+                ],
             }
 
     try:
@@ -112,9 +121,14 @@ def tax_education_agent(
         logger.exception("Tax Education model invocation failed.")
         return {
             "responses": [
-                "I could not generate a Tax Education response because the language "
-                "model service is currently unavailable. Please try again."
-            ]
+                (
+                    "I could not generate a Tax Education response because the language "
+                    "model service is currently unavailable. Please try again."
+                )
+            ],
+            "response_metadata": [
+                AgentResponseMetadata(route=RouteIntent.TAX, unavailable=True)
+            ],
         }
 
     answer = _extract_response_content(result)
@@ -122,12 +136,26 @@ def tax_education_agent(
         logger.warning("Tax Education model returned an empty response.")
         return {
             "responses": [
-                "The Tax Education agent did not produce a response. Please rephrase "
-                "the question and try again."
-            ]
+                (
+                    "The Tax Education agent did not produce a response. "
+                    "Please rephrase the question and try again."
+                )
+            ],
+            "response_metadata": [
+                AgentResponseMetadata(route=RouteIntent.TAX, unavailable=True)
+            ],
         }
 
     if citations:
         answer = f"{answer}\n\nSources:\n" + "\n".join(citations)
 
-    return {"responses": [answer]}
+    return {
+        "responses": [answer],
+        "response_metadata": [
+            AgentResponseMetadata(
+                route=RouteIntent.TAX,
+                unavailable=not citations,
+                source_references=citations,
+            )
+        ],
+    }

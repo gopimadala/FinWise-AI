@@ -24,9 +24,13 @@ def test_finance_qa_agent_generates_answer_from_llm():
         chat_model,
     )
 
-    assert update["responses"] == [
+    assert (
         "Inflation measures the increase in overall prices over time."
-    ]
+        in (update["responses"][0])
+    )
+    assert "Sources:" in update["responses"][0]
+    assert update["response_metadata"][0].route.value == "finance_qa"
+    assert update["response_metadata"][0].source_references
     messages = chat_model.invoke.call_args.args[0]
     assert isinstance(messages[0], SystemMessage)
     assert isinstance(messages[1], HumanMessage)

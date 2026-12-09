@@ -6,6 +6,7 @@ from langchain_core.messages import HumanMessage
 from langgraph.checkpoint.sqlite import SqliteSaver
 
 from src.agents.orchestrator import (
+    AGENT_NODES,
     classify_intent,
     dispatch_agents,
     orchestrator_node,
@@ -44,6 +45,29 @@ def test_classifier_heuristic_routes(monkeypatch, query, expected):
     decision = classify_intent(query)
 
     assert decision.routes == [expected]
+
+
+def test_classifier_heuristic_fallback_preserves_multiple_routes(monkeypatch):
+    monkeypatch.setattr(
+        "src.agents.orchestrator.get_chat_model",
+        Mock(side_effect=LLMConfigurationError("missing credential")),
+    )
+
+    decision = classify_intent("Compare market performance and tax deductions")
+
+    assert decision.routes == [RouteIntent.TAX, RouteIntent.MARKET]
+
+
+def test_classifier_structured_output_failure_preserves_multiple_routes():
+    chat_model = Mock()
+    chat_model.with_structured_output.side_effect = RuntimeError("invalid response")
+
+    decision = classify_intent(
+        "Compare market performance and tax deductions",
+        chat_model,
+    )
+
+    assert decision.routes == [RouteIntent.TAX, RouteIntent.MARKET]
 
 
 def test_classifier_uses_structured_llm_output():
@@ -107,6 +131,12 @@ def test_workflow_state_accepts_typed_fields():
     assert state["routes"] == [RouteIntent.FINANCE_QA]
 
 
+def test_graph_registers_all_six_specialist_nodes():
+    workflow = build_graph()
+
+    assert set(AGENT_NODES.values()).issubset(set(workflow.get_graph().nodes))
+
+
 def test_orchestrator_preserves_existing_errors(monkeypatch):
     monkeypatch.setattr(
         "src.agents.orchestrator.get_chat_model",
@@ -122,6 +152,7 @@ def test_orchestrator_preserves_existing_errors(monkeypatch):
     assert update["intent"] == RouteIntent.UNKNOWN
     assert update["routes"] == [RouteIntent.UNKNOWN]
     assert len(update["errors"]) == 2
+    assert update["response_metadata"] == []
 
 
 def test_classifier_empty_query():
@@ -220,6 +251,7 @@ def test_aggregate_response(monkeypatch):
 
     assert "First response" in update["final_response"]
     assert "Second response" in update["final_response"]
+    assert "Educational use only" in update["final_response"]
 
 
 def test_aggregate_response_synthesizes_multiple_responses(monkeypatch):
@@ -231,10 +263,52 @@ def test_aggregate_response_synthesizes_multiple_responses(monkeypatch):
 
     update = synthesizer_node(state, chat_model)
 
-    assert update["final_response"] == (
+    assert (
         "The market and tax routes are ready for specialist processing."
+        in (update["final_response"])
     )
+    assert "Educational use only" in update["final_response"]
     chat_model.invoke.assert_called_once()
+
+
+def test_synthesizer_replaces_unsafe_model_output():
+    chat_model = Mock()
+    chat_model.invoke.return_value = SimpleNamespace(
+        content="You should sell this stock immediately."
+    )
+    state = {
+        "routes": [RouteIntent.PORTFOLIO],
+        "responses": ["You should sell this stock immediately."],
+    }
+
+    update = synthesizer_node(state, chat_model)
+
+    assert "cannot provide that recommendation" in update["final_response"].lower()
+    assert "sell" not in update["final_response"].lower()
+
+
+def test_synthesizer_replaces_missing_structured_source():
+    chat_model = Mock()
+    chat_model.invoke.return_value = SimpleNamespace(
+        content="A major tax rule changed."
+    )
+    state = {
+        "routes": [RouteIntent.TAX],
+        "responses": [
+            "Tax education.\n\nSources:\n- IRS Publication: https://irs.gov/pub"
+        ],
+        "response_metadata": [
+            {
+                "route": RouteIntent.TAX,
+                "unavailable": False,
+                "source_references": ["- IRS Publication: https://irs.gov/pub"],
+            }
+        ],
+    }
+
+    update = synthesizer_node(state, chat_model)
+
+    assert "irs publication" in update["final_response"].lower()
 
 
 @pytest.mark.parametrize(
@@ -303,6 +377,42 @@ def test_basic_workflow_routes_multiple_intents(monkeypatch):
     assert result["routes"] == [RouteIntent.MARKET, RouteIntent.TAX]
     assert "market analysis" in result["final_response"].lower()
     assert "tax education" in result["final_response"].lower()
+
+
+def test_workflow_fallback_dispatches_multiple_intents(monkeypatch):
+    monkeypatch.setattr(
+        "src.agents.orchestrator.get_chat_model",
+        Mock(side_effect=LLMConfigurationError("missing credential")),
+    )
+    monkeypatch.setattr(
+        "src.agents.synthesizer.get_chat_model",
+        Mock(side_effect=LLMConfigurationError("missing credential")),
+    )
+    monkeypatch.setattr(
+        "src.workflow.graph.market_analysis_agent",
+        lambda _state, _chat_model: {
+            "responses": ["AAPL market performance. Source: Example Market"]
+        },
+    )
+    monkeypatch.setattr(
+        "src.workflow.graph.tax_education_agent",
+        lambda _state, _chat_model: {"responses": ["Tax education. Sources: IRS"]},
+    )
+    workflow = build_graph()
+    query = "Compare AAPL market performance and tax deductions"
+
+    result = workflow.invoke(
+        {
+            "messages": [HumanMessage(content=query)],
+            "query": query,
+            "errors": [],
+            "responses": [],
+        }
+    )
+
+    assert result["routes"] == [RouteIntent.TAX, RouteIntent.MARKET]
+    assert "AAPL market performance" in result["final_response"]
+    assert "Tax education" in result["final_response"]
 
 
 def test_basic_workflow_invokes_real_portfolio_agent(monkeypatch):
@@ -564,6 +674,47 @@ def test_main_persists_messages_for_the_same_session(monkeypatch, tmp_path):
         if isinstance(message, HumanMessage)
     ]
     assert user_messages == ["Tell me a joke", "Tell me another joke"]
+
+
+def test_checkpointed_turns_do_not_reuse_prior_agent_responses(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        "src.workflow.graph.finance_qa_agent",
+        lambda state, _chat_model, _retriever: {"responses": [state["query"]]},
+    )
+    structured_model = Mock()
+    structured_model.invoke.return_value = RoutingDecision(
+        routes=[RouteIntent.FINANCE_QA],
+        ambiguous=False,
+    )
+    chat_model = Mock()
+    chat_model.with_structured_output.return_value = structured_model
+    database_path = tmp_path / "turn-responses.sqlite3"
+
+    with SqliteSaver.from_conn_string(str(database_path)) as checkpoint:
+        workflow = build_graph(chat_model, checkpointer=checkpoint)
+        first_result = workflow.invoke(
+            {
+                "query": "Question one",
+                "messages": [HumanMessage(content="Question one")],
+                "responses": [],
+                "errors": [],
+            },
+            config={"configurable": {"thread_id": "response-reset-session"}},
+        )
+        second_result = workflow.invoke(
+            {
+                "query": "Question two",
+                "messages": [HumanMessage(content="Question two")],
+                "responses": [],
+                "errors": [],
+            },
+            config={"configurable": {"thread_id": "response-reset-session"}},
+        )
+
+    assert first_result["responses"] == ["Question one"]
+    assert second_result["responses"] == ["Question two"]
+    assert "Question two" in second_result["final_response"]
+    assert "Question one" not in second_result["final_response"]
 
 
 def test_create_session_id_generates_unique_ids():

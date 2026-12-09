@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from src.agents.goal_planning.tools import calculate_goal_scenarios
 from src.core.llm import LLMConfigurationError, get_chat_model
 from src.core.prompts import GOAL_PLANNING_SYSTEM_PROMPT
+from src.models.schemas import AgentResponseMetadata, RouteIntent
 from src.workflow.state import FinWiseState
 
 logger = logging.getLogger(__name__)
@@ -74,7 +75,13 @@ def goal_planning_agent(
                     "Please provide a target amount and time horizon, for example "
                     "`TARGET=100000; YEARS=10; CURRENT=5000; RETURN=5`."
                 )
-            ]
+            ],
+            "response_metadata": [
+                AgentResponseMetadata(
+                    route=RouteIntent.GOAL_PLANNING,
+                    unavailable=True,
+                )
+            ],
         }
 
     deterministic_response = _format_goal_analysis(analysis)

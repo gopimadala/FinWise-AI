@@ -9,8 +9,8 @@ from pydantic import ValidationError
 from src.agents.portfolio_analysis.tools import calculate_portfolio_allocation
 from src.core.llm import LLMConfigurationError, get_chat_model
 from src.core.prompts import PORTFOLIO_ANALYSIS_SYSTEM_PROMPT
+from src.models.schemas import AgentResponseMetadata, RouteIntent
 from src.workflow.state import FinWiseState
-
 
 logger = logging.getLogger(__name__)
 
@@ -83,9 +83,17 @@ def portfolio_analysis_agent(
         logger.warning("Portfolio input was missing or invalid: %s", exc)
         return {
             "responses": [
-                "Please provide valid portfolio holdings using `TICKER,VALUE` "
-                "on each line, for example `AAPL,5000` and `BND,2000`."
-            ]
+                (
+                    "Please provide valid portfolio holdings using `TICKER,VALUE` "
+                    "on each line, for example `AAPL,5000` and `BND,2000`."
+                )
+            ],
+            "response_metadata": [
+                AgentResponseMetadata(
+                    route=RouteIntent.PORTFOLIO,
+                    unavailable=True,
+                )
+            ],
         }
 
     deterministic_response = _format_deterministic_analysis(analysis)

@@ -12,8 +12,8 @@ from src.agents.market_analysis.tools import (
 from src.core.llm import LLMConfigurationError, get_chat_model
 from src.core.prompts import MARKET_ANALYSIS_SYSTEM_PROMPT
 from src.data.market_data.market_data_service import MarketDataService
+from src.models.schemas import AgentResponseMetadata, RouteIntent
 from src.workflow.state import FinWiseState
-
 
 logger = logging.getLogger(__name__)
 
@@ -46,13 +46,21 @@ def market_analysis_agent(
         return {
             "responses": [
                 "Please provide a ticker symbol or market question you want analyzed."
-            ]
+            ],
+            "response_metadata": [
+                AgentResponseMetadata(route=RouteIntent.MARKET, unavailable=True)
+            ],
         }
 
     ticker = extract_market_ticker(query)
     if not ticker:
         return {
-            "responses": ["Please include a valid ticker symbol, such as AAPL or MSFT."]
+            "responses": [
+                "Please include a valid ticker symbol, such as AAPL or MSFT."
+            ],
+            "response_metadata": [
+                AgentResponseMetadata(route=RouteIntent.MARKET, unavailable=True)
+            ],
         }
 
     if chat_model is None:
@@ -62,9 +70,15 @@ def market_analysis_agent(
             logger.warning("Market Analysis LLM configuration unavailable: %s", exc)
             return {
                 "responses": [
-                    "The Market Analysis agent is unavailable because an OpenAI API "
-                    "configuration is not set. Please configure OPENAI_API_KEY and try again."
-                ]
+                    (
+                        "The Market Analysis agent is unavailable because an OpenAI API "
+                        "configuration is not set. "
+                        "Please configure OPENAI_API_KEY and try again."
+                    )
+                ],
+                "response_metadata": [
+                    AgentResponseMetadata(route=RouteIntent.MARKET, unavailable=True)
+                ],
             }
 
     try:
@@ -138,9 +152,14 @@ def market_analysis_agent(
         logger.exception("Market Analysis model invocation failed.")
         return {
             "responses": [
-                "I could not generate a Market Analysis response because the language "
-                "model service is currently unavailable. Please try again."
-            ]
+                (
+                    "I could not generate a Market Analysis response because the language "
+                    "model service is currently unavailable. Please try again."
+                )
+            ],
+            "response_metadata": [
+                AgentResponseMetadata(route=RouteIntent.MARKET, unavailable=True)
+            ],
         }
 
     answer = _extract_response_content(result)
@@ -148,9 +167,40 @@ def market_analysis_agent(
         logger.warning("Market Analysis model returned an empty response.")
         return {
             "responses": [
-                "The Market Analysis agent did not produce a response. "
-                "Please rephrase the question and try again."
-            ]
+                (
+                    "The Market Analysis agent did not produce a response. "
+                    "Please rephrase the question and try again."
+                )
+            ],
+            "response_metadata": [
+                AgentResponseMetadata(route=RouteIntent.MARKET, unavailable=True)
+            ],
         }
 
-    return {"responses": [answer]}
+    source_references: list[str] = []
+    if usable_quote:
+        for field in ("source", "timestamp"):
+            value = str(quote.get(field, "")).strip()
+            if value:
+                source_references.append(value)
+    if usable_history:
+        for field in ("source", "timestamp"):
+            value = str(history.get(field, "")).strip()
+            if value:
+                source_references.append(value)
+
+    unavailable = not usable_quote and not usable_history
+    if source_references:
+        answer = f"{answer}\n\nSources:\n" + "\n".join(
+            f"- {source_reference}" for source_reference in source_references
+        )
+    return {
+        "responses": [answer],
+        "response_metadata": [
+            AgentResponseMetadata(
+                route=RouteIntent.MARKET,
+                unavailable=unavailable,
+                source_references=source_references if not unavailable else [],
+            )
+        ],
+    }

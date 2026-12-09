@@ -8,6 +8,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from src.agents.finance_qa.tools import retrieve_financial_knowledge
 from src.core.llm import LLMConfigurationError, get_chat_model
 from src.core.prompts import FINANCE_QA_SYSTEM_PROMPT
+from src.models.schemas import AgentResponseMetadata, RouteIntent
 from src.rag.retriever import RAGRetriever, RetrievalResult
 from src.workflow.state import FinWiseState
 
@@ -42,7 +43,13 @@ def finance_qa_agent(
         return {
             "responses": [
                 "Please provide a financial concept or question you would like explained."
-            ]
+            ],
+            "response_metadata": [
+                AgentResponseMetadata(
+                    route=RouteIntent.FINANCE_QA,
+                    unavailable=True,
+                )
+            ],
         }
 
     if chat_model is None:
@@ -57,7 +64,13 @@ def finance_qa_agent(
                         "configuration is not set. Please configure OPENAI_API_KEY and "
                         "try again."
                     )
-                ]
+                ],
+                "response_metadata": [
+                    AgentResponseMetadata(
+                        route=RouteIntent.FINANCE_QA,
+                        unavailable=True,
+                    )
+                ],
             }
 
     conversation_messages = list(state.get("messages", []))
@@ -98,7 +111,13 @@ def finance_qa_agent(
                     "I could not generate a Finance Q&A response because the language "
                     "model service is currently unavailable. Please try again."
                 )
-            ]
+            ],
+            "response_metadata": [
+                AgentResponseMetadata(
+                    route=RouteIntent.FINANCE_QA,
+                    unavailable=True,
+                )
+            ],
         }
 
     answer = _extract_response_content(result)
@@ -110,7 +129,28 @@ def finance_qa_agent(
                     "The Finance Q&A agent did not produce a response. Please rephrase "
                     "the question and try again."
                 )
-            ]
+            ],
+            "response_metadata": [
+                AgentResponseMetadata(
+                    route=RouteIntent.FINANCE_QA,
+                    unavailable=True,
+                )
+            ],
         }
 
-    return {"responses": [answer]}
+    source_references = [
+        f"{document.title} | {document.source}" for document in retrieved_documents
+    ]
+    if source_references:
+        answer = f"{answer}\n\nSources:\n" + "\n".join(
+            f"- {source}" for source in source_references
+        )
+    return {
+        "responses": [answer],
+        "response_metadata": [
+            AgentResponseMetadata(
+                route=RouteIntent.FINANCE_QA,
+                source_references=source_references,
+            )
+        ],
+    }
