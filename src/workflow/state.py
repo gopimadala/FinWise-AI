@@ -4,7 +4,7 @@ from typing import Annotated, TypedDict
 from langchain_core.messages import BaseMessage
 from langgraph.graph.message import add_messages
 
-from src.models.schemas import PortfolioInput, RouteIntent
+from src.models.schemas import GoalInput, PortfolioInput, RouteIntent
 
 
 class FinWiseState(TypedDict, total=False):
@@ -17,3 +17,4 @@ class FinWiseState(TypedDict, total=False):
     final_response: str
     errors: list[str]
     portfolio: PortfolioInput | dict[str, object]
+    goal: GoalInput | dict[str, object]

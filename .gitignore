@@ -13,3 +13,6 @@ AGENTS.md
 PROJECT_PLAN.md
 PROJECT_TRACKER.md
 TECHNICAL_DECISIONS.md
+.github/copilot-instructions.md
+docs/README_MAINTENANCE.md
+docs/FinWise-AI_Reusable_Development_Prompts.md

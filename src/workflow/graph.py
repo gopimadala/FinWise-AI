@@ -3,18 +3,18 @@
 from collections.abc import Callable
 
 from langchain_core.language_models import BaseChatModel
-from langgraph.graph import END, START, StateGraph
 from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.graph import END, START, StateGraph
 
 from src.agents.finance_qa.agent import finance_qa_agent
+from src.agents.goal_planning.agent import goal_planning_agent
 from src.agents.market_analysis.agent import market_analysis_agent
-from src.agents.portfolio_analysis.agent import portfolio_analysis_agent
-from src.agents.tax_education.agent import tax_education_agent
 from src.agents.orchestrator import AGENT_NODES, dispatch_agents, orchestrator_node
+from src.agents.portfolio_analysis.agent import portfolio_analysis_agent
 from src.agents.synthesizer import synthesizer_node
+from src.agents.tax_education.agent import tax_education_agent
 from src.models.schemas import RouteIntent
 from src.workflow.state import FinWiseState
-
 
 AGENT_LABELS = {
     RouteIntent.FINANCE_QA: "Finance Q&A",
@@ -33,8 +33,10 @@ def _placeholder_agent(route: RouteIntent) -> Callable[[FinWiseState], dict]:
         query = state.get("query", "")
         return {
             "responses": [
-                f"{label} agent received the request: {query}. "
-                "This specialist agent is not implemented yet."
+                (
+                    f"{label} agent received the request: {query}. "
+                    "This specialist agent is not implemented yet."
+                )
             ]
         }
 
@@ -70,6 +72,11 @@ def build_graph(
             graph.add_node(
                 node_name,
                 lambda state: portfolio_analysis_agent(state, chat_model),
+            )
+        elif route == RouteIntent.GOAL_PLANNING:
+            graph.add_node(
+                node_name,
+                lambda state: goal_planning_agent(state, chat_model),
             )
         else:
             graph.add_node(node_name, _placeholder_agent(route))

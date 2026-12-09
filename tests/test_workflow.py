@@ -5,14 +5,14 @@ import pytest
 from langchain_core.messages import HumanMessage
 from langgraph.checkpoint.sqlite import SqliteSaver
 
-from src.core.llm import LLMConfigurationError
-from src.models.schemas import RouteIntent, RoutingDecision
 from src.agents.orchestrator import (
     classify_intent,
     dispatch_agents,
     orchestrator_node,
 )
 from src.agents.synthesizer import synthesizer_node
+from src.core.llm import LLMConfigurationError
+from src.models.schemas import RouteIntent, RoutingDecision
 from src.workflow.graph import build_graph
 from src.workflow.main import (
     create_session_id,
@@ -29,6 +29,7 @@ from src.workflow.state import FinWiseState
         ("Analyze my portfolio allocation", RouteIntent.PORTFOLIO),
         ("What happened to the stock market", RouteIntent.MARKET),
         ("How much should I save for retirement", RouteIntent.GOAL_PLANNING),
+        ("I need $100,000 in 10 years", RouteIntent.GOAL_PLANNING),
         ("Summarize today's financial news", RouteIntent.NEWS),
         ("What tax deduction is available", RouteIntent.TAX),
         ("Tell me a joke", RouteIntent.UNKNOWN),
@@ -331,6 +332,31 @@ def test_basic_workflow_invokes_real_portfolio_agent(monkeypatch):
     assert result["intent"] == RouteIntent.PORTFOLIO
     assert "50.00%" in result["final_response"]
     assert "Effective number of holdings" in result["final_response"]
+
+
+def test_basic_workflow_invokes_real_goal_agent(monkeypatch):
+    monkeypatch.setattr(
+        "src.agents.orchestrator.get_chat_model",
+        Mock(side_effect=LLMConfigurationError("missing credential")),
+    )
+    monkeypatch.setattr(
+        "src.agents.goal_planning.agent.get_chat_model",
+        Mock(side_effect=LLMConfigurationError("missing credential")),
+    )
+    workflow = build_graph()
+    query = "Plan my savings goal: TARGET=12000; YEARS=1; CURRENT=0; RETURN=0"
+
+    result = workflow.invoke(
+        {
+            "messages": [HumanMessage(content=query)],
+            "query": query,
+            "errors": [],
+            "responses": [],
+        }
+    )
+
+    assert result["intent"] == RouteIntent.GOAL_PLANNING
+    assert "12,000.00" in result["final_response"]
 
 
 def test_basic_workflow_accepts_injected_chat_model():

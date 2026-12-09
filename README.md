@@ -1,110 +1,284 @@
 # FinWise AI
 
-FinWise AI is an educational multi-agent personal finance assistant prototype. It is
-not a registered financial advisor, tax professional, or investment service.
+FinWise AI is a Python-based, multi-agent personal finance education assistant.
+It combines LangGraph workflow orchestration, OpenAI LLMs, deterministic financial
+calculations, allowlisted IRS resource retrieval, external market-data providers,
+SQLite conversation checkpoints, and a Streamlit interface.
 
-## Requirements
+The project is an educational prototype. It does not execute trades and does not
+provide personalized financial, investment, tax, or legal advice.
 
-- Python 3.14
-- [uv](https://docs.astral.sh/uv/)
+## Key Features
 
-## Setup
+- LangGraph intent classification and routing to one or more specialist agents.
+- An interactive Streamlit chat experience with a persistent session ID.
+- Processed and validated portfolio holdings with allocation, concentration, HHI,
+  effective-holding-count, and diversification observations.
+- Alpha Vantage market quotes and historical data with yfinance fallback.
+- Allowlisted IRS resource retrieval for general United States federal tax education.
+- Deterministic fallbacks when OpenAI credentials or provider responses are unavailable.
+- SQLite checkpointing for conversation state in the CLI and Streamlit application.
+- Pytest coverage for configuration, routing, agents, providers, UI helpers, and workflow state.
+
+## Implementation
+
+| Capability
+|---|---|
+| LangGraph orchestration and multi-route dispatch
+| Finance Q&A Agent
+| Portfolio Analysis Agent
+| Market Analysis Agent
+| Tax Education Agent
+| Goal Planning Agent
+| News Synthesizer Agent
+| ChromaDB/OpenAI embeddings RAG pipeline
+| Financial news retrieval
+| Goal-planning calculators
+| LangSmith observability configuration
+
+The Goal Planning route is implemented with deterministic compound-growth and
+monthly-savings calculations. The News Synthesizer route remains a placeholder.
+The RAG modules under `src/rag/` are scaffolding and are not connected to agent
+responses.
+
+## Technology Stack
+
+| Area | Technology |
+|---|---|
+| Language | Python 3.14 |
+| Agent orchestration | LangGraph |
+| LLM integration | LangChain and OpenAI |
+| Web interface | Streamlit |
+| Charts | Plotly |
+| Market data | Alpha Vantage and yfinance |
+| Conversation checkpoints | SQLite through `langgraph-checkpoint-sqlite` |
+| Configuration | python-dotenv and environment variables |
+| Validation | Pydantic |
+| Testing | pytest |
+| Environment and dependencies | uv |
+| Code quality | Ruff and pre-commit |
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    U([User request]) --> I[CLI or Streamlit]
+    I --> W[LangGraph workflow]
+    W --> O[Orchestrator]
+    O --> C{Intent classification}
+    C -->|LLM| L[Structured routing decision]
+    C -->|No API key or failure| H[Heuristic routing fallback]
+    L --> D[LangGraph Send dispatch]
+    H --> D
+    D --> F[Finance Q&A]
+    D --> P[Portfolio analysis]
+    D --> M[Market analysis]
+    D --> G[Goal planning]
+    D --> N[News placeholder]
+    D --> T[Tax education]
+    P --> CP[Portfolio calculations]
+    M --> MD[Alpha Vantage / yfinance]
+    T --> IRS[Allowlisted IRS resources]
+    F --> S[Response synthesizer]
+    P --> S
+    M --> S
+    G --> S
+    N --> S
+    T --> S
+    S --> R([Final response])
+```
+
+Requests can route to multiple specialist nodes. Agent responses are collected and
+then combined by the synthesizer. Unknown or ambiguous requests go directly to a
+clarification response.
+
+See [the workflow graph document](docs/workflow_graph.md) for the concrete LangGraph
+node and checkpoint flow.
+
+## Specialist Agents
+
+### Finance Q&A Agent
+
+Explains general financial concepts and terminology through an OpenAI chat model.
+It has a safety-oriented system prompt that forbids personalized advice and
+unsupported guarantees. RAG document retrieval is not yet connected.
+
+### Portfolio Analysis Agent
+
+Accepts holdings as `TICKER,VALUE` lines or through Pydantic workflow state.
+The tools merge duplicate tickers and calculate:
+
+- Total value and allocation weights
+- Largest holding and top-three concentration
+- Herfindahl-Hirschman Index
+- Effective number of holdings
+- A concentration level and educational diversification assessment
+
+Calculations run deterministically and remain available if the LLM is not configured.
+
+### Market Analysis Agent
+
+Extracts a ticker, retrieves a quote and up to 30 recent historical closes, and asks
+the LLM to explain the supplied values. Results include provider source, timestamp,
+and freshness metadata.
+
+Alpha Vantage is the primary provider. yfinance is used as fallback. Successful quote
+and history responses are cached for 30 minutes by default. Provider failures are
+reported explicitly instead of generating invented prices.
+
+### Tax Education Agent
+
+Retrieves visible text only from allowlisted IRS pages. Relevant resources are selected
+from a fixed catalog, fetched over HTTPS, and cited in the final answer. The agent
+uses cautious educational prompts and does not determine eligibility or provide
+personalized filing advice.
+
+### Goal Planning Agent
+
+Accepts goal target, current savings, time horizon, and an optional assumed annual
+return. It calculates required month-end savings and illustrates results at 0%, 4%,
+and 8% annual returns, with any supplied return included in the scenarios.
+
+Calculations run deterministically even if OpenAI is unavailable. Responses identify
+hypothetical assumptions and do not guarantee projected values or provide
+personalized investment recommendations.
+
+### News Synthesizer Agent
+
+This route remains a placeholder and must not be interpreted as live financial-news
+retrieval.
+
+## Conversation State
+
+The workflow stores typed state for the query, routed intents, specialist responses,
+errors, conversation messages, final output, and optional portfolio input.
+
+Each invocation uses a LangGraph `thread_id`:
+
+- A caller-supplied session ID keeps one SQLite-backed conversation in a thread.
+- The CLI creates a random session ID if one is not entered.
+- Streamlit creates a random session ID for each new browser session and resets it
+  with **Clear conversation**.
+- The default SQLite database is `~/.finwise-ai/checkpoints.sqlite3`.
+
+Set `FINWISE_CHECKPOINT_DB` to use another database path.
+
+## Installation
+
+The project requires Python 3.14 and uv.
 
 ```powershell
 uv sync
 Copy-Item .env.example .env
 ```
 
-Add your OpenAI credentials to `.env` to enable LLM-based intent classification and
-response synthesis:
+Use the environment values below as needed:
 
 ```text
-OPENAI_API_KEY=your-key-here
+OPENAI_API_KEY=
 OPENAI_MODEL=gpt-4o-mini
 OPENAI_TEMPERATURE=0.2
+
+FINWISE_CHECKPOINT_DB=
+
+ALPHA_VANTAGE_API_KEY=
+MARKET_CACHE_TTL_SECONDS=1800
+MARKET_REQUEST_RETRIES=2
+
+LANGCHAIN_TRACING_V2=
+LANGCHAIN_API_KEY=
+LANGCHAIN_PROJECT=FinWise-AI
 ```
 
-Without an API key, the orchestrator uses keyword-based intent classification. The
-Finance Q&A and Tax Education requests return a configuration or
-service-availability response until an API key is configured. The other specialist
-agent nodes currently return placeholder responses and do not provide financial analysis.
+OpenAI configuration enables structured routing, agent explanations, and synthesis.
+Without `OPENAI_API_KEY`, deterministic routing and portfolio calculations remain
+available. Finance Q&A, Market Analysis, and Tax Education report configuration or
+provider availability instead of fabricating an answer.
 
-The Tax Education agent retrieves general tax information only from an allowlisted
-set of official IRS pages. It provides educational context and source citations, does
-not retrieve arbitrary web URLs, and avoids personalized filing or legal advice.
+## Running the Application
 
-The Market Analysis agent uses Alpha Vantage as its primary market-data provider and
-yfinance as a fallback. Set `ALPHA_VANTAGE_API_KEY` to enable Alpha Vantage; if it is
-not configured or a provider request fails, the agent tries yfinance. The provider
-service caches successful quote and history responses for 30 minutes by default.
-Configure cache lifetime and retry count with `MARKET_CACHE_TTL_SECONDS` and
-`MARKET_REQUEST_RETRIES`.
-
-Market responses include the provider source and available timestamp or date. Alpha
-Vantage quote values may be delayed or end-of-day data, while yfinance fallback data
-is labeled as provider or delayed market data. If both providers fail, the agent reports
-that market data is unavailable rather than inventing prices.
-
-## Run the application
-
-Start the command-line interface:
-
-```powershell
-uv run python -m src.workflow.main
-```
-
-The CLI is interactive: enter queries in sequence, or type `quit` or `exit` to stop.
-
-Start the Streamlit interface:
+### Streamlit interface
 
 ```powershell
 uv run streamlit run src/web_app/streamlit_app.py
 ```
 
-The interface provides a conversational chat session, portfolio holdings input with
-allocation visualization, and a market ticker request panel. The Streamlit session
-uses the same LangGraph workflow and SQLite checkpointer as the CLI, so conversation
-history is retained while the application process is running.
+The interface contains:
 
-The workflow entry point provides session-aware invocation: it creates an in-memory
-checkpoint and uses a LangGraph thread ID, so messages from successive calls in the
-same session can be retained. `run_query(query, session_id=None)` accepts an optional
-session ID; without one, it uses the CLI session. Checkpoint memory is process-local
-and is reset when the application restarts.
+- A conversational chat tab.
+- A portfolio holdings tab with a Plotly allocation chart.
+- A market ticker tab that routes to the market workflow.
 
-The workflow entry point accepts a query, builds the LangGraph workflow, and invokes
-it. The flow is:
+### Command-line interface
 
-```text
-User query
-  -> Orchestrator classifies intent
-  -> LangGraph Send dispatches to one or more specialist agents
-  -> Agent results flow to the synthesizer
-  -> Synthesized response is shown to the user
+```powershell
+uv run python -m src.workflow.main
 ```
 
-The workflow graph and state are defined in `src/workflow/graph.py` and
-`src/workflow/state.py`. The orchestrator is in `src/agents/orchestrator.py`, and
-response synthesis is in `src/agents/synthesizer.py`. The Finance Q&A specialist is
-implemented in `src/agents/finance_qa/agent.py`, with its system prompt in
-`src/core/prompts.py`. It provides general financial education responses while
-avoiding personalized investment recommendations and unsupported guarantees. The
-remaining specialist nodes are planned for later milestones.
+Enter a session ID at startup or leave it blank to generate one. Use `quit` or `exit`
+to stop the CLI.
 
-## Tests
+### Programmatic entry point
 
-Run the test suite:
+```python
+from src.workflow.main import run_query
+
+response = run_query("Explain compound interest", session_id="example-session")
+print(response)
+```
+
+Use `run_query_with_metadata()` when the caller also needs the routed agent names.
+
+### Verify OpenAI connectivity
+
+```powershell
+uv run python -m src.core.llm
+```
+
+This live check requires `OPENAI_API_KEY` and may incur provider usage.
+
+## Project Structure
+
+```text
+src/
+├── agents/
+│   ├── finance_qa/
+│   ├── portfolio_analysis/
+│   ├── market_analysis/
+│   ├── goal_planning/
+│   ├── news_synthesizer/
+│   ├── tax_education/
+│   ├── orchestrator.py
+│   └── synthesizer.py
+├── core/
+├── data/
+│   └── market_data/
+├── models/
+├── rag/
+├── utils/
+├── web_app/
+└── workflow/
+tests/
+docs/
+├── README_MAINTENANCE.md
+└── workflow_graph.md
+```
+
+## Testing and Quality Checks
+
+Run the complete test suite:
 
 ```powershell
 uv run pytest
 ```
 
-## Quality checks
+The current suite has 123 passing tests. It includes unit and integration coverage
+for routing, workflow state, financial calculations, agent fallbacks, market providers,
+tax resources, configuration, the CLI entry point, and Streamlit helpers.
 
-Before submitting a change, verify the environment and run the repository checks:
+Run the repository's quality checks:
 
 ```powershell
-uv sync --locked
 uv lock --check
 uv pip check
 uv run python -m compileall -q src tests
@@ -112,24 +286,41 @@ uv run pytest -q
 uvx pre-commit run --all-files
 ```
 
-The pre-commit configuration runs:
+The pre-commit configuration includes Ruff linting and formatting, basic file checks,
+JSON/YAML validation, private-key detection, pytest, and Gitleaks. Gitleaks must be
+available on `PATH` for its hook to run successfully.
 
-- Ruff linting with automatic fixes.
-- Ruff formatting.
-- Trailing-whitespace and end-of-file checks.
-- YAML and JSON syntax checks.
-- Private-key detection.
-- The pytest unit and integration test suite.
-- Gitleaks secret detection for staged changes.
+## Engineering Decisions
 
-Install Gitleaks separately if it is not already available on `PATH`; the Gitleaks
-pre-commit hook will exit with an error if the `gitleaks` command cannot be found.
-You can run the checks against staged changes with `uvx pre-commit run`.
+- LangGraph owns routing and state; the Streamlit and CLI interfaces invoke the same
+  workflow entry point.
+- Agent implementations are separated from orchestration and user-interface code.
+- Portfolio analysis uses Pydantic validation and deterministic calculations.
+- Market data is normalized across providers and never presented as guaranteed real time.
+- Alpha Vantage is the primary market provider, with yfinance fallback.
+- IRS resources are restricted by URL allowlist and retrieved over HTTPS.
+- API keys remain environment-based and are never committed to source control.
+- SQLite checkpoints provide conversation continuity without a separate database service.
 
-## Verify OpenAI connectivity
+For the broader plan and implementation tracker, see [PROJECT_PLAN.md](PROJECT_PLAN.md),
+[PROJECT_TRACKER.md](PROJECT_TRACKER.md), and
+[TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md).
 
-After setting `OPENAI_API_KEY`, verify the configured OpenAI connection:
+## Known Limitations
 
-```powershell
-uv run python -m src.core.llm
-```
+- The News Synthesizer is a placeholder.
+- ChromaDB, document ingestion, embeddings, retrieval, and source-grounded RAG for
+  Finance Q&A are not implemented.
+- Portfolio inputs do not infer sectors, asset classes, geographies, or currency exposure.
+- yfinance availability depends on the host environment and provider dependencies.
+- Alpha Vantage and yfinance data can be delayed or unavailable.
+- IRS text is retrieved live and may fail on restricted networks or when IRS pages change.
+- Conversation checkpoints are persistent in SQLite, but model/provider availability
+  remains external and network-dependent.
+
+## Financial Disclaimer
+
+FinWise AI is for educational purposes only. It is not a registered investment advisor,
+broker, tax preparer, accountant, or legal service. It does not execute transactions,
+guarantee returns, determine suitability, or replace qualified professional advice.
+Historical market data and calculated examples must not be treated as predictions.

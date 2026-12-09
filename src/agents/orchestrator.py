@@ -9,7 +9,6 @@ from src.core.llm import LLMConfigurationError, get_chat_model
 from src.models.schemas import RouteIntent, RoutingDecision
 from src.workflow.state import FinWiseState
 
-
 AGENT_NODES = {
     RouteIntent.FINANCE_QA: "finance_qa_agent",
     RouteIntent.PORTFOLIO: "portfolio_analysis_agent",
@@ -23,6 +22,10 @@ AGENT_NODES = {
 def _heuristic_intent(query: str) -> RouteIntent:
     normalized = query.lower()
 
+    goal_indicator = "$" in normalized and (
+        "year" in normalized or "horizon" in normalized or "month" in normalized
+    )
+
     keyword_routes = (
         (
             RouteIntent.PORTFOLIO,
@@ -31,7 +34,16 @@ def _heuristic_intent(query: str) -> RouteIntent:
         (RouteIntent.MARKET, ("stock", "market", "ticker", "price", "performance")),
         (
             RouteIntent.GOAL_PLANNING,
-            ("goal", "save", "savings", "retirement", "future value"),
+            (
+                "goal",
+                "save",
+                "savings",
+                "retirement",
+                "future value",
+                "contribute",
+                "target amount",
+                "horizon",
+            ),
         ),
         (RouteIntent.NEWS, ("news", "headline", "article", "announcement")),
         (RouteIntent.TAX, ("tax", "irs", "deduction", "401k", "ira")),
@@ -45,6 +57,9 @@ def _heuristic_intent(query: str) -> RouteIntent:
         for intent, keywords in keyword_routes
         if any(keyword in normalized for keyword in keywords)
     ]
+    if goal_indicator:
+        matches.append(RouteIntent.GOAL_PLANNING)
+        matches = list(dict.fromkeys(matches))
     if len(matches) == 1:
         return matches[0]
     if len(matches) > 1:
@@ -87,7 +102,7 @@ def classify_intent(
         if isinstance(decision, RoutingDecision):
             return decision
         return RoutingDecision.model_validate(decision)
-    except Exception:
+    except Exception:  # noqa: BLE001
         intent = _heuristic_intent(query)
         return RoutingDecision(
             routes=[intent],
@@ -130,6 +145,7 @@ def dispatch_agents(state: FinWiseState) -> list[Send] | str:
                 "route": route,
                 "messages": state.get("messages", []),
                 "portfolio": state.get("portfolio"),
+                "goal": state.get("goal"),
             },
         )
         for route in routes
