@@ -1,6 +1,7 @@
-import pytest
 from types import SimpleNamespace
 from unittest.mock import Mock
+
+import pytest
 
 from src.core.config import Settings
 from src.core.llm import (

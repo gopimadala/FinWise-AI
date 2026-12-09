@@ -4,7 +4,6 @@ from html.parser import HTMLParser
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
-
 IRS_RESOURCE_CATALOG: tuple[dict[str, str | tuple[str, ...]], ...] = (
     {
         "title": "IRS: Tax benefits for education",
@@ -134,7 +133,7 @@ def fetch_irs_resource(
                 }
             charset = response.headers.get_content_charset() or "utf-8"
             html = response.read(500_000).decode(charset, errors="replace")
-    except Exception as exc:
+    except (OSError, TimeoutError, UnicodeDecodeError, ValueError) as exc:
         return {
             "title": title,
             "url": url,

@@ -2,9 +2,9 @@
 
 import json
 import time
+from http.client import HTTPException
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
-
 
 BASE_URL = "https://www.alphavantage.co/query"
 
@@ -48,7 +48,13 @@ class AlphaVantageProvider:
                                 )
                             }
                         return payload
-            except Exception as exc:
+            except (
+                OSError,
+                TimeoutError,
+                HTTPException,
+                json.JSONDecodeError,
+                UnicodeDecodeError,
+            ) as exc:
                 last_error = f"Alpha Vantage request failed: {type(exc).__name__}"
 
             if attempt < self.retries:
@@ -70,7 +76,7 @@ class AlphaVantageProvider:
             price = float(price_text)
             change = float(quote.get("09. change", 0.0))
             change_percent = str(quote.get("10. change percent", "0%")).strip()
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return {"error": "Alpha Vantage returned invalid quote values."}
 
         latest_trading_day = str(quote.get("07. latest trading day", "")).strip()
@@ -100,7 +106,7 @@ class AlphaVantageProvider:
         for date in reversed(dates):
             try:
                 close = float(series[date].get("4. close", 0.0))
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 continue
             history.append({"date": date, "close": close})
 

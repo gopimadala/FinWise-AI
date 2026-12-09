@@ -1,8 +1,8 @@
 from unittest.mock import Mock
 
+from src.agents.market_analysis.tools import extract_market_ticker
 from src.data.market_data.alpha_vantage import AlphaVantageProvider
 from src.data.market_data.market_data_service import MarketDataService
-from src.agents.market_analysis.tools import extract_market_ticker
 
 
 def test_normalize_ticker_and_extract_ticker():

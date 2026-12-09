@@ -312,10 +312,10 @@ Run the complete test suite:
 uv run pytest
 ```
 
-The current suite has 190 passing tests. It includes unit and integration coverage
+The current suite has 218 passing tests. It includes unit and integration coverage
 for routing, workflow state, financial calculations, RAG loading and retrieval,
 agent fallbacks, market providers, tax resources, configuration, the CLI entry point,
-and Streamlit helpers.
+multi-turn SQLite conversation checkpoints, and Streamlit helpers.
 
 Run the repository's quality checks:
 

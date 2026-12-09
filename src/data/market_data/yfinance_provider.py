@@ -51,7 +51,7 @@ class YFinanceProvider:
                         "source": "yfinance",
                         "freshness": "provider quote or delayed market data",
                     }
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - yfinance exposes provider-specific exception types.
                 last_error = f"yfinance request failed: {type(exc).__name__}"
 
             if attempt < self.retries:
@@ -93,7 +93,7 @@ class YFinanceProvider:
                             "freshness": "daily historical end-of-day data",
                         }
                     last_error = "yfinance returned invalid historical values."
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - yfinance exposes provider-specific exception types.
                 last_error = f"yfinance request failed: {type(exc).__name__}"
 
             if attempt < self.retries:

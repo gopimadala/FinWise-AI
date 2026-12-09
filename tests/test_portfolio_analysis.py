@@ -70,6 +70,11 @@ def test_parse_portfolio_holdings_rejects_invalid_input(holdings):
         parse_portfolio_holdings(holdings)
 
 
+def test_parse_portfolio_holdings_rejects_unsupported_type():
+    with pytest.raises(TypeError, match="structured or text-based"):
+        parse_portfolio_holdings(object())
+
+
 def test_parse_portfolio_holdings_rejects_mixed_invalid_row():
     with pytest.raises(ValueError, match="Invalid holding value"):
         parse_portfolio_holdings("AAPL,5000\nMSFT,3O00")

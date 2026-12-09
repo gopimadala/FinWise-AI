@@ -1,7 +1,7 @@
 """Tools for portfolio allocation and diversification analysis."""
 
-import re
 import math
+import re
 from collections import defaultdict
 
 from src.models.schemas import (
@@ -110,7 +110,7 @@ def parse_portfolio_holdings(
             ]
         )
     else:
-        raise ValueError("Portfolio holdings must be structured or text-based.")
+        raise TypeError("Portfolio holdings must be structured or text-based.")
     if not parsed.holdings:
         raise ValueError("At least one portfolio holding is required.")
     return parsed

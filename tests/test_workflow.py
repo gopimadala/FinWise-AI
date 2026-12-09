@@ -746,5 +746,58 @@ def test_checkpointed_turns_do_not_reuse_prior_agent_responses(monkeypatch, tmp_
     assert "Question one" not in second_result["final_response"]
 
 
+def test_checkpointed_turns_preserve_structured_portfolio_and_goal(tmp_path):
+    structured_model = Mock()
+    structured_model.invoke.return_value = RoutingDecision(
+        routes=[RouteIntent.UNKNOWN],
+        ambiguous=True,
+    )
+    chat_model = Mock()
+    chat_model.with_structured_output.return_value = structured_model
+    database_path = tmp_path / "structured-state.sqlite3"
+    thread_id = "structured-state-session"
+
+    with SqliteSaver.from_conn_string(str(database_path)) as checkpoint:
+        workflow = build_graph(chat_model, checkpointer=checkpoint)
+        workflow.invoke(
+            {
+                "query": "Analyze my financial information",
+                "messages": [HumanMessage(content="Analyze my financial information")],
+                "responses": [],
+                "errors": [],
+                "portfolio": {
+                    "holdings": [
+                        {"ticker": "AAPL", "value": 100},
+                        {"ticker": "BND", "value": 100},
+                    ]
+                },
+                "goal": {
+                    "target_amount": 12000,
+                    "current_savings": 3000,
+                    "years": 5,
+                    "assumed_annual_return": 5,
+                },
+            },
+            config={"configurable": {"thread_id": thread_id}},
+        )
+        workflow.invoke(
+            {
+                "query": "Keep the same planning context",
+                "messages": [HumanMessage(content="Keep the same planning context")],
+                "responses": [],
+                "errors": [],
+            },
+            config={"configurable": {"thread_id": thread_id}},
+        )
+        state = workflow.get_state({"configurable": {"thread_id": thread_id}})
+
+    assert state.values["portfolio"]["holdings"] == [
+        {"ticker": "AAPL", "value": 100},
+        {"ticker": "BND", "value": 100},
+    ]
+    assert state.values["goal"]["target_amount"] == 12000
+    assert state.values["goal"]["years"] == 5
+
+
 def test_create_session_id_generates_unique_ids():
     assert create_session_id() != create_session_id()
