@@ -19,7 +19,7 @@ AGENT_NODES = {
 }
 
 
-def _heuristic_intent(query: str) -> RouteIntent:
+def _heuristic_routes(query: str) -> list[RouteIntent]:
     normalized = query.lower()
 
     goal_indicator = "$" in normalized and (
@@ -59,20 +59,21 @@ def _heuristic_intent(query: str) -> RouteIntent:
     ]
     if goal_indicator:
         matches.append(RouteIntent.GOAL_PLANNING)
-        matches = list(dict.fromkeys(matches))
-    if len(matches) == 1:
-        return matches[0]
-    if len(matches) > 1:
-        priority = (
-            RouteIntent.NEWS,
-            RouteIntent.TAX,
-            RouteIntent.PORTFOLIO,
-            RouteIntent.MARKET,
-            RouteIntent.GOAL_PLANNING,
-            RouteIntent.FINANCE_QA,
-        )
-        return next(intent for intent in priority if intent in matches)
-    return RouteIntent.UNKNOWN
+    matches = set(matches)
+    if matches - {RouteIntent.FINANCE_QA}:
+        matches.discard(RouteIntent.FINANCE_QA)
+    if not matches:
+        return [RouteIntent.UNKNOWN]
+
+    priority = (
+        RouteIntent.NEWS,
+        RouteIntent.TAX,
+        RouteIntent.PORTFOLIO,
+        RouteIntent.MARKET,
+        RouteIntent.GOAL_PLANNING,
+        RouteIntent.FINANCE_QA,
+    )
+    return [intent for intent in priority if intent in matches]
 
 
 def classify_intent(
@@ -86,9 +87,10 @@ def classify_intent(
         try:
             chat_model = get_chat_model()
         except LLMConfigurationError:
-            intent = _heuristic_intent(query)
+            routes = _heuristic_routes(query)
             return RoutingDecision(
-                routes=[intent],
+                routes=routes,
+                ambiguous=RouteIntent.UNKNOWN in routes,
                 reason="Deterministic fallback used because LLM configuration is unavailable.",
             )
 
@@ -103,10 +105,10 @@ def classify_intent(
             return decision
         return RoutingDecision.model_validate(decision)
     except Exception:  # noqa: BLE001
-        intent = _heuristic_intent(query)
+        routes = _heuristic_routes(query)
         return RoutingDecision(
-            routes=[intent],
-            ambiguous=intent == RouteIntent.UNKNOWN,
+            routes=routes,
+            ambiguous=RouteIntent.UNKNOWN in routes,
             reason="Structured LLM classification failed; deterministic fallback was used.",
         )
 
