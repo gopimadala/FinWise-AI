@@ -32,7 +32,7 @@ class YFinanceNewsProvider:
         try:
             numeric = float(value)
             return datetime.fromtimestamp(numeric, tz=UTC).isoformat()
-        except TypeError, ValueError, OverflowError:
+        except (TypeError, ValueError, OverflowError):
             raw = str(value).strip()
             try:
                 parsed = datetime.fromisoformat(raw)

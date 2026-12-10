@@ -30,7 +30,7 @@ def extract_valid_history(history: dict) -> list[tuple[str, float]]:
         date = str(row.get("date", "")).strip()
         try:
             close = float(row.get("close"))
-        except TypeError, ValueError:
+        except (TypeError, ValueError):
             continue
         if date and math.isfinite(close):
             valid_rows.append((date, close))

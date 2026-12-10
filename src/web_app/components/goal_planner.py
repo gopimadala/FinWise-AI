@@ -83,7 +83,7 @@ def render_goal_planner() -> None:
 
     try:
         analysis = calculate_goal_scenarios(goal)
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         st.warning("Enter a positive target and time horizon.")
         return
 

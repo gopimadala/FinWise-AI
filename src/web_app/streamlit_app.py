@@ -1,5 +1,12 @@
 """Streamlit application entry point."""
 
+import sys
+from pathlib import Path
+
+# Add the repository root to Python's module search path.
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(PROJECT_ROOT))
+
 import streamlit as st
 
 from src.web_app.components.chat import render_chat
