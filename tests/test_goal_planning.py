@@ -104,6 +104,54 @@ def test_calculate_required_monthly_savings_without_return():
     assert required == pytest.approx(1000)
 
 
+def test_calculate_required_monthly_savings_with_positive_return():
+    required = calculate_required_monthly_savings(
+        target_amount=12000,
+        current_savings=0,
+        years=1,
+        assumed_annual_return=12,
+    )
+    projected = calculate_future_value(
+        current_savings=0,
+        monthly_contribution=required,
+        years=1,
+        assumed_annual_return=12,
+    )
+
+    assert required < 1000
+    assert projected == pytest.approx(12000)
+
+
+def test_calculate_required_monthly_savings_with_existing_savings():
+    required = calculate_required_monthly_savings(
+        target_amount=12000,
+        current_savings=3000,
+        years=1,
+        assumed_annual_return=0,
+    )
+
+    assert required == pytest.approx(750)
+
+
+def test_calculate_required_monthly_savings_across_different_periods():
+    one_year = calculate_required_monthly_savings(12000, 0, 1, 0)
+    two_years = calculate_required_monthly_savings(12000, 0, 2, 0)
+
+    assert one_year == pytest.approx(1000)
+    assert two_years == pytest.approx(500)
+
+
+def test_calculate_required_monthly_savings_when_target_is_achieved():
+    required = calculate_required_monthly_savings(
+        target_amount=12000,
+        current_savings=15000,
+        years=5,
+        assumed_annual_return=6,
+    )
+
+    assert required == 0
+
+
 @pytest.mark.parametrize(
     ("function", "args"),
     [

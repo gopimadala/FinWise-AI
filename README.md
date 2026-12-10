@@ -155,6 +155,11 @@ Calculations run deterministically even if OpenAI is unavailable. Responses iden
 hypothetical assumptions and do not guarantee projected values or provide
 personalized investment recommendations.
 
+The Streamlit Goals tab provides an interactive savings projection with example
+defaults, goal-name and target inputs, current-savings and horizon controls,
+expected-return input, dashboard metrics, and a Plotly balance chart with a target
+reference line.
+
 ### News Synthesizer Agent
 
 Retrieves ticker or topic news through Alpha Vantage, with yfinance as a ticker-news

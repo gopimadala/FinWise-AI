@@ -2,7 +2,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from src.models.schemas import PortfolioInput
+from src.models.schemas import GoalInput, PortfolioInput
 from src.web_app.charts import (
     goal_projection_chart,
     market_history_chart,
@@ -12,6 +12,7 @@ from src.web_app.components.chat import (
     format_agent_labels,
     send_chat_query,
 )
+from src.web_app.components.goal_planner import build_goal_chart
 from src.web_app.components.market_dashboard import (
     extract_valid_history,
     normalize_ticker,
@@ -148,7 +149,30 @@ def test_market_history_chart_contains_series():
 
 
 def test_goal_projection_chart_contains_projection():
-    figure = goal_projection_chart([1.0, 2.0], [110.0, 121.0])
+    figure = goal_projection_chart(
+        [1.0, 2.0],
+        [110.0, 121.0],
+        target_amount=150.0,
+        goal_name="Example vacation",
+    )
 
     assert list(figure.data[0].x) == [1.0, 2.0]
     assert list(figure.data[0].y) == [110.0, 121.0]
+    assert figure.data[0].name == "Example vacation balance"
+    assert figure.layout.yaxis.tickformat == "$,.0f"
+    assert len(figure.data) == 2
+    assert list(figure.data[1].y) == [150.0, 150.0]
+
+
+def test_build_goal_chart_includes_current_savings_at_month_zero():
+    goal = GoalInput(
+        target_amount=12000,
+        current_savings=3000,
+        years=1,
+        assumed_annual_return=0,
+    )
+
+    figure = build_goal_chart(goal, "Emergency fund")
+
+    assert next(iter(figure.data[0].x)) == 0
+    assert next(iter(figure.data[0].y)) == 3000

@@ -64,22 +64,41 @@ def market_history_chart(
 def goal_projection_chart(
     years: Iterable[float],
     projected_values: Iterable[float],
+    target_amount: float | None = None,
+    goal_name: str = "Projected savings",
 ) -> go.Figure:
-    """Create a simple illustrative goal projection chart."""
-    figure = go.Figure(
-        data=[
+    """Create an illustrative savings-balance chart with a target line."""
+    year_values = list(years)
+    balance_values = list(projected_values)
+    traces: list[go.Scatter] = [
+        go.Scatter(
+            x=year_values,
+            y=balance_values,
+            mode="lines+markers",
+            name=f"{goal_name} balance",
+            line={"color": "#20a66a", "width": 3},
+            hovertemplate="Year %{x:.1f}<br>Balance $%{y:,.0f}<extra></extra>",
+        )
+    ]
+    if target_amount is not None:
+        traces.append(
             go.Scatter(
-                x=list(years),
-                y=list(projected_values),
-                mode="lines+markers",
-                line={"color": "#20a66a", "width": 3},
+                x=year_values,
+                y=[target_amount] * len(year_values),
+                mode="lines",
+                name="Target amount",
+                line={"color": "#2f80ed", "width": 2, "dash": "dash"},
+                hovertemplate="Target $%{y:,.0f}<extra></extra>",
             )
-        ]
-    )
+        )
+
+    figure = go.Figure(data=traces)
     figure.update_layout(
-        title="Illustrative goal growth",
+        title=f"{goal_name} projection",
         xaxis_title="Year",
-        yaxis_title="Projected value",
+        yaxis_title="Projected savings balance",
+        yaxis={"tickformat": "$,.0f"},
         margin={"t": 50, "r": 20, "b": 20, "l": 20},
+        hovermode="x unified",
     )
     return figure
