@@ -6,6 +6,7 @@ from langchain_core.language_models import BaseChatModel
 from langgraph.types import Send
 
 from src.core.llm import LLMConfigurationError, get_chat_model
+from src.core.prompts import ORCHESTRATOR_ROUTING_SYSTEM_PROMPT
 from src.models.schemas import RouteIntent, RoutingDecision
 from src.workflow.state import FinWiseState
 
@@ -96,11 +97,8 @@ def classify_intent(
 
     try:
         structured_model = chat_model.with_structured_output(RoutingDecision)
-        decision = structured_model.invoke(
-            "Classify this FinWise-AI request into one or more supported routes. "
-            "Use unknown for ambiguous or unsupported requests.\n\n"
-            f"Request: {query}"
-        )
+        routing_prompt = ORCHESTRATOR_ROUTING_SYSTEM_PROMPT.format(query=query)
+        decision = structured_model.invoke(routing_prompt)
         if isinstance(decision, RoutingDecision):
             return decision
         return RoutingDecision.model_validate(decision)
